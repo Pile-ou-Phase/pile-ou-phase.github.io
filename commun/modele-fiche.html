@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!--
+  MODÈLE DE FICHE
+
+  Mode d'emploi
+  1. Duplique ce fichier et renomme-le, par exemple : hacheur-serie.html
+  2. Remplace tout ce qui est entre [CROCHETS].
+  3. Supprime les blocs dont tu n'as pas besoin.
+  4. Dépose le fichier dans le bon dossier : Matière / Fiches de révision.
+
+  Avec Claude : joins ce fichier et ton cours, puis écris
+  « Fais-moi une fiche sur [sujet] avec ce modèle. »
+
+  Règles à respecter (pour Claude aussi)
+  - Garder les lignes <link> et <script> telles quelles. Ne pas ajouter d'autre style.
+  - L'en-tête, le sommaire et les formules se créent tout seuls. Un <h2> = une ligne du sommaire.
+  - Formule dans le texte : $U = RI$     Formule centrée : $$U = RI$$
+  - Couleurs des grandeurs, dans les formules :
+      \tension{U_1}  bleu     \courant{I}  rouge     \chute{R I}  orange (chute de tension)
+    et dans les schémas SVG : class="tension", class="courant", class="chute"
+  - Poser les hypothèses, puis les données et les inconnues, démontrer, encadrer le résultat avec son unité.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[TITRE DE LA FICHE]</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+</head>
+<body>
+<main>
+
+<h1>[TITRE DE LA FICHE]</h1>
+<p class="chapeau">[À quoi ça sert, en une ou deux phrases.]</p>
+
+<h2>Hypothèses</h2>
+<ul>
+  <li>[Première hypothèse]</li>
+  <li>[Deuxième hypothèse]</li>
+</ul>
+
+<h2>Montage et inconnues</h2>
+<div class="deux">
+  <figure>
+    <!-- Au choix : une image  <img src="images/montage.png" alt="Description du montage">  ou un schéma SVG comme ici -->
+    <svg class="schema" viewBox="0 0 460 210" role="img" aria-label="[Description du montage]">
+      <path d="M70 92V45H160M240 45H360V80M360 150V185H70V92"/>
+      <circle cx="70" cy="115" r="23"/><rect x="160" y="33" width="80" height="24"/><rect x="348" y="80" width="24" height="70"/>
+      <path class="tension" d="M30 150V82M25 91L30 81L35 91"/><text class="tension" x="4" y="122">E</text>
+      <path class="courant" d="M294 37L306 45L294 53"/><text class="courant" x="296" y="28">I</text>
+    </svg>
+    <figcaption>[Légende du schéma]</figcaption>
+  </figure>
+  <dl class="accolades">
+    <dt>Données</dt>
+    <dd><span>$\tension{E}$ [tension d'entrée, en V]</span><span>$R$ [résistance, en Ω]</span></dd>
+    <dt>Inconnues</dt>
+    <dd><span>$\courant{I}$ [courant, en A]</span><span>$P$ [puissance, en W]</span></dd>
+  </dl>
+</div>
+
+<h2>Démonstration</h2>
+<ol class="etapes">
+  <li>[Première étape, la loi utilisée] : $$\tension{E} = \chute{R\,\courant{I}}$$</li>
+  <li>[Deuxième étape] : $$\courant{I} = \frac{\tension{E}}{R}$$</li>
+</ol>
+
+<h2>Résultat</h2>
+<div class="resultat">$$[\text{FORMULE FINALE}]$$</div>
+<div class="attention"><b>Erreur classique.</b> [Le piège à éviter.]</div>
+<div class="retenir"><b>À retenir.</b> [L'idée en une phrase.]</div>
+
+<h2>À refaire seul</h2>
+<p>[Énoncé avec des valeurs numériques.]</p>
+<details>
+  <summary>Voir la correction</summary>
+  <p>[Calcul détaillé et résultat avec son unité.]</p>
+</details>
+
+</main>
+</body>
+</html>
