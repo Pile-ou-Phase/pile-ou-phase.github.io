@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Congestion, N-1 et fréquence du réseau</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>Congestion, N-1 et fréquence du réseau</h1>
+<p class="chapeau">Ce qui se passe quand une ligne limite : le prix monte, et la perte d'un élément peut entraîner une cascade.</p>
+
+<h2>Un réseau à trois nœuds</h2>
+<div class="deux haut"><figure><svg id="c4" role="img" aria-label="Réseau à trois nœuds"></svg><figcaption>Trois lignes de même réactance (0,25 p.u.), charge de 150 MW au nœud 3. G1 : 10 €/MWh. G2 : 15 €/MWh.</figcaption></figure>
+<div><p>On cherche la production de chaque centrale, d'abord sans limite de ligne, puis avec la ligne 1 limitée à 30 MW.</p><ol class="etapes"><li>À petit angle, $P=\frac{V_1V_2}{x}\sin\theta$ devient $F=\frac{\theta_i-\theta_j}{x}$.</li><li>Nœuds et maille :$$\left\{\begin{aligned}P_1&amp;=F_1+F_2\\F_3&amp;=F_1+P_2\\F_1&amp;+F_3-F_2=0\end{aligned}\right.$$$$\Rightarrow\ F_1=\frac{P_1-P_2}3$$</li><li>Sans limite : <span class="nw">$P_1=150$,</span> donc $F_1=50$ MW. C'est trop, la ligne 1 est limitée à 30.</li><li>Avec limite : $\frac{P_1-P_2}3\le30$ et $P_1+P_2=150$ donnent $P_1=120$ et $P_2=30$ MW.</li></ol>
+<div class="resultat">$$\text{Surcoût}=1650-1500=150\ \text{€/h}$$</div></div></div>
+<h2>Le prix par nœud (LMP)</h2>
+<p>C'est le coût d'un MW de plus consommé à cet endroit. Sans congestion : 10 €/MWh partout. Avec : 10 au nœud 1, 15 au nœud 2. Au nœud 3, il faut prendre une moitié chez chacun pour ne pas charger la ligne 1 : $\frac{10+15}2=12{,}5$ €/MWh. Remède : un FACTS ou un HVDC sur la ligne 1.</p>
+<h2>La règle du N-1</h2>
+<p>Le réseau doit survivre à la perte d'un élément. Trois lignes en parallèle, 1000 A maximum chacune :</p><table><thead><tr><th>Avant</th><th>Après perte</th><th>Verdict</th></tr></thead><tbody><tr><td>200 / 200 / 200</td><td>300 / 300</td><td>respecté</td></tr><tr><td>600 / 800 / 400</td><td>perte de la 1<sup>re</sup> : 1200 / 600, puis 1800</td><td>cascade</td></tr></tbody></table><p>Le courant perdu se répartit au prorata : $1800\times\frac{800}{1200}=1200$ A, au-dessus de 1000. C'est la répartition qui compte, pas la capacité totale.</p>
+<h2>La fréquence dit l'équilibre</h2>
+<p>Production trop faible : $f$ baisse. Production trop forte : $f$ monte. Le 4 novembre 2006, l'Europe se coupe en trois :</p><table><thead><tr><th>Zone</th><th>Écart (MW)</th><th>Fréquence</th></tr></thead><tbody><tr><td>Ouest</td><td>−8 940</td><td>49 Hz</td></tr><tr><td>Nord-Est</td><td>+10 000</td><td>51 Hz</td></tr><tr><td>Sud-Est</td><td>−770</td><td>49,7 Hz</td></tr></tbody></table><p>En France, à 49 Hz, le délestage automatique coupe 5 200 MW. Le 8 janvier 2021, séparation en deux zones : cette fois l'interruptibilité de 16 industriels (environ 1 300 MW) suffit.</p>
+<h2>À savoir refaire</h2>
+<p>Coche ce que tu sais refaire sur feuille blanche. <b id="cnt"></b></p>
+<div id="todo" data-themes="reseau"></div>
+<div class="suite"><a href="Cours%20-%2002%20Liaisons%20HVDC.html">← HVDC : transporter en courant continu</a><a href="Cours%20-%2004%20Courant%20continu%20et%20recharge.html">Micro-réseaux, courant continu et recharge →</a></div>
+
+</main>
+</body>
+</html>

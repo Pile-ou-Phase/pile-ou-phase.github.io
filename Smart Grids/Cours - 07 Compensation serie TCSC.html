@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compensation série : le TCSC</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>Compensation série : le TCSC</h1>
+<p class="chapeau">Des condensateurs en série raccourcissent électriquement la ligne. Le gain, et les précautions.</p>
+<p class="legende">Bleu : tensions. Rouge : courants. Orange : chutes de tension. Encadré : résultat à connaître.</p>
+
+<h2>Hypothèses</h2>
+<ul><li>Les tensions aux deux bouts ont la même amplitude $V$.</li><li>La ligne est purement inductive et le reste après compensation : <span class="nw">$X_C&lt;X_L$.</span></li></ul>
+<h2>Montage</h2>
+<div class="deux haut"><figure><svg id="c6" role="img" aria-label="Ligne avec condensateurs série"></svg></figure><div><p>Des condensateurs en série annulent une partie de <span class="nw">$X_L$.</span> Le TCSC rend $X_C$ réglable par thyristors. Le courant est le même partout.</p><div class="resultat">$$k_c=\frac{X_C}{X_L}\qquad0\le k_c\le\tfrac12$$</div><p>La ligne reste globalement inductive : $X_{\text{eff}}=X_L-X_C&gt;0$.</p></div></div>
+<h2>La puissance</h2>
+<div class="deux haut"><figure><svg id="f5" role="img" aria-label="Fresnel de la compensation série"></svg><figcaption>Tracé pour <span class="nw">$k_c=0{,}4$.</span> Les chutes dans les condensateurs s'opposent à celles des inductances.</figcaption></figure>
+<div><p>Pour un même angle, la corde a la même longueur, mais elle ne vaut plus que <span class="nw">$(X_L-X_C)I$.</span> Le courant est donc plus grand. On reprend la formule de départ avec <span class="nw">$X_L\to X_L(1-k_c)$ :</span></p><div class="resultat">$$P_{se}=\frac{V^2}{X_L-X_C}\sin\theta=\frac{P_{LNC}}{1-k_c}$$</div><p>Avec <span class="nw">$k_c=\frac12$,</span> la puissance double à angle égal.</p></div></div>
+<h2>Résonance et protections</h2>
+<div class="attention"><p><b>SSR, résonance sous-synchrone.</b> Le condensateur et l'inductance de ligne résonnent. Danger pour les arbres des alternateurs.</p><p><b>Protections.</b> Les condensateurs sont portés à 231 kV (<span class="nw">$400/\sqrt3$)</span> et voient tous les défauts : parasurtenseur, éclateur, puis bypass. Cela coûte cher, mais assure la continuité de service, avec un $k_c$ réduit.</p></div>
+<div class="ajout"><b>Pour aller plus loin : la fréquence de résonance</b>$$f_r=\frac1{2\pi\sqrt{LC}}=f_0\sqrt{k_c}$$<p>Pour <span class="nw">$k_c=\frac12$,</span> $f_r=35{,}4$ Hz. Le rotor voit la fréquence complémentaire, $50-35{,}4=14{,}6$ Hz, proche des modes de torsion.</p></div>
+<h2>À savoir refaire</h2>
+<p>Coche ce que tu sais refaire sur feuille blanche. <b id="cnt"></b></p>
+<div id="todo" data-themes="serie"></div>
+<div class="suite"><a href="Cours%20-%2006%20Compensation%20shunt%20STATCOM.html">← Compensation shunt : le STATCOM</a><a href="Cours%20-%2008%20Shunt%20ou%20serie.html">Shunt ou série : lequel choisir ? →</a></div>
+
+</main>
+</body>
+</html>

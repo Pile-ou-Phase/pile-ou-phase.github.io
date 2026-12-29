@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transit de puissance dans une ligne AC</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>Transit de puissance dans une ligne AC</h1>
+<p class="chapeau">D'où vient la formule $P=\frac{V_1V_2}{X_L}\sin\theta$, et pourquoi une ligne a une puissance maximale.</p>
+<p class="legende">Bleu : tensions. Rouge : courants. Orange : chutes de tension. Encadré : résultat à connaître.</p>
+
+<h2>Hypothèses</h2>
+<ul><li>La ligne est purement inductive : on néglige sa résistance et ses capacités.</li><li>Le régime est sinusoïdal et équilibré : on raisonne sur une phase.</li></ul>
+<h2>Montage et inconnues</h2>
+<div class="deux haut"><figure><svg id="c1" role="img" aria-label="Deux sources reliées par une inductance"></svg></figure>
+<div>$$\left\{\begin{array}{ll}V_1,V_2&amp;\text{: tensions simples (V)}\\X_L=L\omega&amp;\text{: réactance, croît avec la longueur}\\\theta&amp;\text{: angle de transport, de }V_2\text{ à }V_1\\\varphi_1&amp;\text{: déphasage entre }I\text{ et }V_1\end{array}\right.$$
+<div class="resultat">$$\vec V_1-jX_L\vec I-\vec V_2=\vec 0$$</div>
+<div class="attention"><b>Erreur classique.</b> Écrire $X_L\vec I$ sans le <span class="nw">$j$.</span> La chute de tension est perpendiculaire à $\vec I$ : sur ta copie, écris <span class="nw">$jX_L\vec I$.</span></div></div></div>
+
+<h2>Tracer le Fresnel</h2>
+<div class="deux haut"><figure><svg id="f1" role="img" aria-label="Fresnel de la ligne non compensée"></svg><figcaption>Cas étudié : $V_1=V_2=V$ et <span class="nw">$\varphi_1=\pi/6$.</span> Le triangle OAB est équilatéral et <span class="nw">$X_LI=V$.</span></figcaption></figure>
+<div><ol class="etapes"><li>Placer $\vec I$ en référence, à la verticale : il est commun à toute la ligne.</li><li>Placer $\vec V_1$ (pointe A) en avance de $\varphi_1$ sur <span class="nw">$\vec I$.</span></li><li>Depuis A, tracer la perpendiculaire à <span class="nw">$\vec I$ :</span> elle porte <span class="nw">$jX_L\vec I$.</span></li><li>L'arc de rayon $V$ recoupe cette droite en B, la pointe de <span class="nw">$\vec V_2$.</span></li><li>Orienter $jX_L\vec I$ de B vers A, car $\vec V_1=\vec V_2+jX_L\vec I$.</li></ol>
+<p>Le triangle est isocèle, donc $\vec I$ est la bissectrice :</p><div class="resultat">$$\theta=2\varphi_1\qquad(\text{seulement si }V_1=V_2)$$</div></div></div>
+
+<h2>La puissance active : deux chemins, un seul résultat</h2>
+<div class="deux haut"><div><h3>Par le Fresnel</h3><figure><svg id="f2" role="img" aria-label="Projection HB pour la puissance active"></svg></figure>
+<p>Depuis B, on abaisse la perpendiculaire sur <span class="nw">$\vec V_1$ :</span> elle le coupe en H. On écrit HB de deux façons.</p>
+<ol class="etapes"><li>Triangle OHB, rectangle en H :$$\htmlClass{puissance}{HB}=V_2\sin\theta$$</li><li>Triangle AHB. (BA) est perpendiculaire à <span class="nw">$\vec I$,</span> (BH) à <span class="nw">$\vec V_1$,</span> donc l'angle en B vaut <span class="nw">$\varphi_1$ :</span>$$\htmlClass{puissance}{HB}=X_LI\cos\varphi_1$$</li><li>On égale :$$X_LI\cos\varphi_1=V_2\sin\theta$$</li><li>On multiplie par <span class="nw">$V_1/X_L$ :</span>$$\underbrace{V_1I\cos\varphi_1}_{P}=\frac{V_1V_2}{X_L}\sin\theta$$</li></ol></div>
+<div><h3>Par les complexes</h3><p>Aucune figure : on calcule le courant, puis la puissance. $V_2$ sert de référence de phase.</p>
+<ol class="etapes"><li>Les tensions :$$\underline V_2=V_2\qquad\underline V_1=V_1e^{j\theta}$$</li><li>Le courant, par la loi des mailles :$$\underline I=\frac{V_1e^{j\theta}-V_2}{jX_L}$$</li><li>Son conjugué : on change le signe de tous les <span class="nw">$j$,</span> et <span class="nw">$\frac1{-j}=j$ :</span>$$\underline I^*=\frac{j}{X_L}\left(V_1e^{-j\theta}-V_2\right)$$</li><li>La puissance complexe au départ, avec $e^{j\theta}e^{-j\theta}=1$ :$$\underline S_1=\underline V_1\underline I^*=\frac{j}{X_L}\left(V_1^2-V_1V_2e^{j\theta}\right)$$</li><li>On développe $e^{j\theta}=\cos\theta+j\sin\theta$, avec <span class="nw">$j\times j=-1$ :</span>$$\underline S_1=\underbrace{\frac{V_1V_2}{X_L}\sin\theta}_{P}+j\underbrace{\frac{V_1^2-V_1V_2\cos\theta}{X_L}}_{Q}$$</li></ol>
+<p><b>Pourquoi le conjugué ?</b> La puissance dépend du déphasage, donc d'une différence de phases. Multiplier par $\underline I^*$ soustrait les phases, multiplier par $\underline I$ les additionnerait.</p></div></div>
+<div class="resultat">$$P=\frac{V_1V_2}{X_L}\sin\theta$$</div>
+<p>À l'examen, si l'énoncé parle de Fresnel, fais la version géométrique. Les complexes servent à vérifier, et donnent $Q$ en même temps. Ces formules sont par phase ; en triphasé, remplace $V_1V_2$ par les tensions composées <span class="nw">$U_1U_2$.</span></p>
+
+<h2>La puissance réactive : l'autre côté du triangle</h2>
+<div class="deux haut"><div><ol class="etapes"><li>Le long de <span class="nw">$\vec V_1$,</span> on lit HA :$$\chute{HA}=X_LI\sin\varphi_1=\underbrace{V_1}_{OA}-\underbrace{V_2\cos\theta}_{OH}$$</li><li>On multiplie par <span class="nw">$V_1/X_L$ :</span>$$\underbrace{V_1I\sin\varphi_1}_{Q}=\frac{V_1}{X_L}\left[V_1-V_2\cos\theta\right]$$</li></ol>
+<div class="resultat">$$Q=\frac{V_1^2-V_1V_2\cos\theta}{X_L}$$$$V_1=V_2=V\ \Rightarrow\ Q=\frac{V^2}{X_L}(1-\cos\theta)$$</div>
+<p>C'est le réactif fourni par la source 1. Si <span class="nw">$V_1=V_2$,</span> la source 2 en fournit autant : chacune apporte la moitié de <span class="nw">$X_LI^2$.</span></p></div>
+<figure><svg id="f3" role="img" aria-label="Projection HA pour la puissance réactive"></svg></figure></div>
+
+<h2>Le creux de tension au milieu</h2>
+<div class="deux haut"><figure><svg id="p1" role="img" aria-label="Courbes P et Q en fonction de l'angle"></svg><figcaption>P est maximale à 90°. Q augmente toujours.</figcaption></figure>
+<div><p>Sur le Fresnel, la tension au milieu de la ligne est la hauteur OM du triangle. Elle est plus petite que <span class="nw">$V$ :</span></p><div class="resultat">$$\Delta V=V\left(1-\cos\frac\theta2\right)$$</div>
+<ul><li>13,4 % à <span class="nw">$\theta=60°$,</span> 29,3 % à <span class="nw">$90°$.</span></li><li>Le creux grandit avec la charge, et la puissance maximale $V_1V_2/X_L$ diminue avec la longueur.</li><li>Trois leviers pour augmenter <span class="nw">$P$ :</span> monter <span class="nw">$V$,</span> réduire <span class="nw">$X_L$,</span> agir sur <span class="nw">$\theta$.</span> Ce sont ceux des FACTS.</li></ul></div></div>
+<h2>À savoir refaire</h2>
+<p>Coche ce que tu sais refaire sur feuille blanche. <b id="cnt"></b></p>
+<div id="todo" data-themes="ligne"></div>
+<div class="suite"><a href="Cours%20-%2002%20Liaisons%20HVDC.html">HVDC : transporter en courant continu →</a></div>
+
+</main>
+</body>
+</html>

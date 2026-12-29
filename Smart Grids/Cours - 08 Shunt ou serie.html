@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shunt ou série : lequel choisir ?</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>Shunt ou série : lequel choisir ?</h1>
+<p class="chapeau">À puissance transmise égale, lequel des deux demande le moins de kvar ?</p>
+<p class="legende">Bleu : tensions. Rouge : courants. Orange : chutes de tension. Encadré : résultat à connaître.</p>
+
+<h2>Rappel des deux solutions</h2>
+<table class="stack"><thead><tr><th></th><th>Shunt au milieu</th><th>Série</th></tr></thead><tbody><tr><td>P</td><td>$\frac{2V^2}{X_L}\sin\frac\theta2$</td><td>$\frac{V^2}{X_L-X_C}\sin\theta$</td></tr><tr><td>Q du dispositif</td><td>$Q_{sh}=\frac{4V^2}{X_L}\left(1-\cos\frac\theta2\right)$</td><td>$Q_{se}$, à calculer</td></tr></tbody></table>
+<h2>Deux calculs, une comparaison</h2>
+<div class="deux haut"><div><h3>Le réactif du condensateur série</h3><ol class="etapes"><li>Il voit le courant de ligne :$$Q_{se}=X_CI_S^2$$</li><li>Projection HA, avec <span class="nw">$\varphi_1=\frac\theta2$ :</span>$$(X_L-X_C)I_S\sin\frac\theta2=V(1-\cos\theta)$$</li><li>Avec $1-\cos\theta=2\sin^2\frac\theta2$ :$$I_S=\frac{2V}{X_L-X_C}\sin\frac\theta2$$</li></ol><div class="resultat">$$Q_{se}=\frac{2V^2X_C}{(X_L-X_C)^2}(1-\cos\theta)$$</div></div>
+<div><h3>La comparaison</h3><p><b>Hypothèse à écrire en premier :</b> même puissance active transmise et même angle <span class="nw">$\theta$.</span></p><ol class="etapes"><li><span class="nw">$P_{sh}=P_{se}$,</span> avec $\sin\theta=2\sin\frac\theta2\cos\frac\theta2$ :$$X_C=X_L\left(1-\cos\frac\theta2\right)$$</li><li>On reporte dans <span class="nw">$Q_{se}$ :</span>$$Q_{se}=\frac{4V^2}{X_L}\tan^2\frac\theta2\left(1-\cos\frac\theta2\right)$$</li><li>On divise par <span class="nw">$Q_{sh}$.</span></li></ol><div class="resultat">$$\frac{Q_{se}}{Q_{sh}}=\tan^2\frac\theta2$$</div></div></div>
+<h2>Résultat selon l'angle</h2>
+<div class="deux haut"><figure><svg id="p4" role="img" aria-label="Réactif shunt et série selon l'angle"></svg><figcaption>En unités de V²/X<sub>L</sub>, à puissance transmise égale.</figcaption></figure>
+<div><table><thead><tr><th>θ</th><th>Série / shunt</th><th>k<sub>c</sub></th></tr></thead><tbody><tr><td>30°</td><td>1/14</td><td>0,03</td></tr><tr><td>60°</td><td>1/3</td><td>0,13</td></tr><tr><td>90°</td><td>1</td><td>0,29</td></tr></tbody></table><p>En dessous de 90°, donc en exploitation normale, <b>le série demande moins de kvar</b>. Mais il faut payer la SSR, l'isolement et les protections, et seul le shunt tient la tension au milieu.</p></div></div>
+<div class="attention"><p><b>Erreur classique.</b> Écrire dans une ligne intermédiaire <span class="nw">$\sin^2\theta$ ;</span> il faut <span class="nw">$\sin^2\frac\theta2$.</span></p></div>
+<h2>À savoir refaire</h2>
+<p>Coche ce que tu sais refaire sur feuille blanche. <b id="cnt"></b></p>
+<div id="todo" data-themes="compare"></div>
+<div class="suite"><a href="Cours%20-%2007%20Compensation%20serie%20TCSC.html">← Compensation série : le TCSC</a><a href="Cours%20-%2009%20Inertie%20AC%20et%20DC.html">Inertie : du réseau AC au réseau DC →</a></div>
+
+</main>
+</body>
+</html>

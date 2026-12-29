@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HVDC : transporter en courant continu</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>HVDC : transporter en courant continu</h1>
+<p class="chapeau">Les deux familles de convertisseurs, la distance à partir de laquelle le continu devient rentable, et ce qu'il permet en plus.</p>
+
+<h2>Deux familles : CSC et VSC</h2>
+<div class="deux haut"><figure><svg id="c2" role="img" aria-label="Liaison CSC-HVDC à thyristors"></svg><figcaption><b>CSC, ou LCC.</b> Thyristors, source de courant lissée par l'inductance en série.</figcaption></figure><figure><svg id="c3" role="img" aria-label="Liaison VSC-HVDC à IGBT"></svg><figcaption><b>VSC.</b> IGBT en MLI, source de tension tenue par les condensateurs en parallèle.</figcaption></figure></div>
+<table class="stack"><thead><tr><th></th><th>CSC / LCC</th><th>VSC</th></tr></thead><tbody>
+<tr><td>Commutation</td><td>naturelle, par le réseau (50/60 Hz)</td><td>forcée, MLI de l'ordre du kHz</td></tr><tr><td>Pertes</td><td>conduction faibles</td><td>conduction plus élevées</td></tr><tr><td>Filtrage</td><td>basse fréquence</td><td>haute fréquence</td></tr><tr><td>Réactif</td><td>subi, à compenser</td><td>réglable : le convertisseur compense</td></tr><tr><td>Inverser P</td><td>on inverse la tension</td><td>on inverse le courant</td></tr></tbody></table>
+<h2>À partir de quelle distance ?</h2>
+<div class="deux haut"><div><p>Coût affine : <span class="nw">$C=a+b\,d$,</span> avec $a$ le coût des postes et $b$ le coût par kilomètre. Le HVDC a des stations chères mais une ligne moins chère. On égale les deux coûts :</p><div class="resultat">$$d^*=\frac{a_{DC}-a_{AC}}{b_{AC}-b_{DC}}$$</div><p>Exemple : l'interconnexion France–Irlande, 575 km dont 500 sous la mer, 700 MW, convertisseurs MMC.</p></div><figure><svg id="p2" role="img" aria-label="Coût HVAC et HVDC selon la distance"></svg></figure></div>
+<h2>Relier deux fréquences</h2>
+<p>Le HVDC relie aussi des réseaux de fréquences différentes. Au Japon, l'est est à 50 Hz et l'ouest à 60 Hz.</p>
+<h2>À savoir refaire</h2>
+<p>Coche ce que tu sais refaire sur feuille blanche. <b id="cnt"></b></p>
+<div id="todo" data-themes="hvdc"></div>
+<div class="suite"><a href="Cours%20-%2001%20Transit%20de%20puissance%20AC.html">← Transit de puissance dans une ligne AC</a><a href="Cours%20-%2003%20Congestion%20et%20N-1.html">Congestion, N-1 et fréquence du réseau →</a></div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micro-réseaux, courant continu et recharge</title>
+<link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
+<script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
+<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+</head>
+<body>
+<main>
+
+<h1>Micro-réseaux, courant continu et recharge</h1>
+<p class="chapeau">Pourquoi le continu revient en distribution, quelles tensions retenir, et quelle puissance demande une recharge rapide.</p>
+
+<h2>Trois échelles de réseau</h2>
+<ul><li><b>Smart grid</b> : transport (maillé, RTE) et distribution (étoilée, ENEDIS).</li><li><b>Micro-grid</b> : entre bâtiments, connecté ou îloté.</li><li><b>Nano-grid</b> : dans un bâtiment.</li></ul><p>La distribution était passive ; avec la production locale, elle devient active. Le compteur Linky mesure $P$ et $Q$ dans les quatre quadrants et communique par CPL puis GPRS.</p>
+<h2>Pourquoi le continu : moins d'étages</h2><p>Les rendements en cascade se multiplient : <span class="nw">$\eta=\eta_c^{\,n}$.</span> Du panneau à la charge, il faut 4 conversions en AC, 2 en DC. En passant par la batterie, 8 contre 4. Avec $\eta_c=0{,}97$ (valeur d'exemple) :</p><table><thead><tr><th>Trajet</th><th>AC</th><th>DC</th></tr></thead><tbody><tr><td>PV vers charge</td><td>88,5 %</td><td>94,1 %</td></tr><tr><td>PV, batterie, charge</td><td>78,4 %</td><td>88,5 %</td></tr></tbody></table><p>Verrous cités : stabilité, protections, digitalisation. Le « chaînon manquant » : le transformateur DC/DC (<i>Solid State Transformer</i>), un étage DC/AC, un transformateur moyenne fréquence, un étage AC/DC.</p>
+<h2>Tensions DC à retenir</h2><table><tbody><tr><td>5 à 48 V</td><td>électronique, LED, télécom</td></tr><tr><td>120 V</td><td>limite TBTS/TBTP (IEC 61140)</td></tr><tr><td>380 à 400 V</td><td>centres de données, véhicule électrique</td></tr><tr><td>750 V</td><td>tramway</td></tr><tr><td>1 500 V</td><td>limite LVDC (IEC 60038), traction, PV</td></tr></tbody></table>
+<h2>Recharge ultra-rapide</h2><p>But : 80 % de la batterie $E$ (kWh) en 15 minutes.</p>$$P=\frac{0{,}8\,E}{0{,}25\ \text h}=3{,}2\,E$$<p>Pour 60, 100 et 120 kWh : 192, 320 et 384 kW.</p><p>En AC : $230\times16=3{,}7$ kVA, $230\times32=7{,}4$ kVA, $\sqrt3\times400\times32=22$ kVA. En mode 4 (DC), le redresseur est dans la borne.</p>
+<div class="suite"><a href="Cours%20-%2003%20Congestion%20et%20N-1.html">← Congestion, N-1 et fréquence du réseau</a><a href="Cours%20-%2005%20FACTS.html">FACTS : faire passer plus de puissance dans une ligne →</a></div>
+
+</main>
+</body>
+</html>
