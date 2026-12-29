@@ -1,9 +1,8 @@
 /* Style commun à toutes les fiches. Modifier ce fichier change toutes les fiches d'un coup. */
-@import url("https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap");
-:root{color-scheme:light;--encre:#1b2350;--doux:#565d85;--trait:#d5d8ea;--pale:#f4f5fb;--jaune:#ffec5c;--tension:#1f3fc4;--courant:#c8143c;--chute:#a84f00}
+@import url("design.css");
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
-body{margin:0;background:#fff;color:var(--encre);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:18px;line-height:1.6}
+body{margin:0;background:var(--fond);color:var(--encre);font-family:var(--police);font-size:18px;line-height:1.6}
 a{color:var(--encre)}a:hover{color:var(--tension)}
 :focus-visible{outline:3px solid var(--tension);outline-offset:2px}
 
@@ -76,12 +75,26 @@ figcaption{margin-top:8px;font-size:16px;color:var(--doux)}
 .resultat{margin:18px 0;padding:18px 24px;border:2.5px solid var(--encre);background:var(--jaune);font-size:1.12em;text-align:center}
 .resultat p{margin:4px auto}
 .attention,.retenir{margin:20px 0;padding:16px 22px;max-width:46em}
-.attention{background:#ffe3c7}.retenir{background:var(--pale)}
+.attention{background:var(--alerte)}.retenir{background:var(--pale)}
 .attention p,.retenir p{margin:4px 0}
 details{margin:14px 0;border:1.5px dashed var(--doux);max-width:46em}
 summary{padding:13px 20px;font-weight:600;cursor:pointer}
 details>:not(summary){margin-left:20px;margin-right:20px}
 details>:last-child{margin-bottom:16px}
+
+/* Bandeau de séance, encadré d'ajout et note */
+.seance{margin-top:64px;padding:20px 24px;background:var(--jaune)}.seance h2{margin:0}.seance p{margin:6px 0 0}
+.seance+section h2{margin-top:36px}
+.ajout{border:1.5px dashed var(--doux);padding:16px 20px;margin:22px 0}.ajout>b:first-child{display:block;color:var(--doux);font-size:16px}
+.legende{font-size:16px;color:var(--doux)}
+
+/* Pages faites sans le modèle : leur mise en page est gardée, le design commun passe devant */
+.importee,.importee body{background:var(--fond)}
+.importee body{max-width:none;min-height:0;padding:0;display:block;text-align:left}
+.importee main{overflow-x:auto;max-width:none}
+.importee main :is(h1,h2,h3,h4,p,li,td,th,blockquote){font-family:inherit}
+.importee main :is(img,video,canvas){max-width:100%}
+.importee main :is(img,video){height:auto}
 
 /* Impression : une fiche propre en A4 */
 @media print{

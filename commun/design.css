@@ -1,0 +1,19 @@
+/* DESIGN DU SITE : couleurs et police.
+   Change une valeur ici, renvoie ce fichier dans "commun" sur GitHub :
+   l'accueil et toutes les fiches se mettent à jour. */
+@import url("https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap");
+:root{
+  color-scheme:light;
+  --police:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fond:#ffffff;      /* fond des pages */
+  --encre:#1b2350;     /* texte et bloc bleu foncé */
+  --doux:#565d85;      /* texte secondaire */
+  --trait:#d5d8ea;     /* lignes fines */
+  --pale:#f4f5fb;      /* fond gris clair */
+  --jaune:#ffec5c;     /* bandeau et résultats encadrés */
+  --alerte:#ffe3c7;    /* encadré « Erreur classique » */
+  --tension:#1f3fc4;   /* tensions, liens au survol */
+  --courant:#c8143c;   /* courants */
+  --chute:#a84f00;     /* chutes de tension */
+  --puissance:#0a7a4b; /* puissances */
+}

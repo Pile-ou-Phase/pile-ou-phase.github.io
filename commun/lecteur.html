@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Chargement…</title>
+</head>
+<body>
+<script>
+/* Ouvre une page du site avec le design commun. L'accueil passe par ici pour chaque page web.
+   - page faite avec le modèle : ouverte directement, elle a déjà le design ;
+   - autre page : son propre style passe en second plan et le design de « commun » s'applique devant. */
+(async function () {
+  const racine = new URL("../", location.href.split(/[?#]/)[0]);
+  const chemin = (new URLSearchParams(location.search).get("page") || "").split("/").map(encodeURIComponent).join("/");
+  const page = new URL(chemin.replace(/^\/+/, ""), racine);
+  if (!chemin || page.origin !== racine.origin || !page.pathname.startsWith(racine.pathname)) return location.replace(racine);
+  try {
+    const r = await fetch(page);
+    if (!r.ok) throw r.status;
+    const d = new DOMParser().parseFromString(await r.text(), "text/html");
+    if (d.querySelector('script[src*="commun/fiche.js"]')) return location.replace(page);
+    const cree = (b, o) => { const e = d.createElement(b); for (const k in o) e.setAttribute(k, o[k]); return e; };
+    const importer = /@import\s+(url\([^)]*\)|"[^"]*"|'[^']*')([^;]*);/g;
+    for (const s of d.querySelectorAll("style")) {
+      let tete = "";
+      const reste = s.textContent.replace(importer, (m, u, media) => { tete += "@import " + u + " layer(page)" + media + ";\n"; return ""; });
+      s.textContent = tete + "@layer page{" + reste + "\n}";
+    }
+    for (const l of d.querySelectorAll('link[rel~="stylesheet"][href]')) {
+      const s = cree("style", l.media ? { media: l.media } : {});
+      s.textContent = '@import url("' + new URL(l.getAttribute("href"), page).href.replace(/"/g, "%22") + '") layer(page);';
+      l.replaceWith(s);
+    }
+    if (!d.querySelector("meta[name=viewport]")) d.head.prepend(cree("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }));
+    d.head.prepend(cree("meta", { charset: "utf-8" }), cree("base", { href: page.href }));
+    d.head.append(cree("link", { rel: "stylesheet", href: racine + "commun/fiche.css" }), cree("script", { src: racine + "commun/fiche.js", "data-importee": "" }));
+    document.open(); document.write("<!DOCTYPE html>" + d.documentElement.outerHTML); document.close();
+  } catch (e) { location.replace(page); }
+})();
+</script>
+</body>
+</html>
