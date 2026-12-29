@@ -43,14 +43,15 @@ window.SITE = {
     ]}
   ],
 
-  // Un type = un sous-dossier dans chaque matière. Entre crochets : les autres noms acceptés.
+  // Le type se lit au début du nom du fichier : « TP - Fourier.pdf », « Cours - Intégrales.pdf ».
+  // Entre crochets : les autres mots acceptés. Sans type reconnu, le document va dans « Autres documents ».
   types: [
-    ["Fiches de révision", ["fiche", "fiches", "recap", "recaps", "fiches de revisions"]],
+    ["Fiches de révision", ["fiche", "fiches", "recap", "recaps", "fiche de revision", "fiches de revisions", "resume", "formulaire"]],
     ["Cours", ["cours", "poly", "polys"]],
-    ["Exercices et annales", ["exercices", "exercice", "td", "annales", "examens"]],
+    ["Exercices et annales", ["exercices", "exercice", "td", "annales", "annale", "examens", "examen", "partiel", "corrige"]],
     ["TP", ["tp", "tps", "travaux pratiques"]],
-    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur"]],
-    ["Projets et exposés", ["projet", "projets", "expose", "exposes", "livrables"]]
+    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]],
+    ["Projets et exposés", ["projet", "projets", "expose", "exposes", "livrables", "livrable", "rapport"]]
   ],
 
   // Ordre conseillé aux débutants, sur l'accueil

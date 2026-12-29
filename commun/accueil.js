@@ -105,10 +105,21 @@ function trouverMatiere(dossier) {
   }
   return m;
 }
-function trouverType(dossier) {
-  if (!dossier) return { nom: "Autres documents", code: "autres-documents" };
-  const n = net(dossier);
-  return types.find(t => t.noms.includes(n)) || { nom: joli(dossier + ".x"), code: code(dossier) };
+// Type lu au début du nom du fichier : « TP - Fourier.pdf », « TD3 séries.pdf », « Cours_chap1.pdf »
+const mots = types.flatMap(t => t.noms.map(mot => ({ t, mot }))).sort((a, b) => b.mot.length - a.mot.length);
+function typeDuNom(nom) {
+  const n = net(nom.replace(/\.[^.]+$/, ""));
+  return mots.find(({ mot }) => n === mot || (n.startsWith(mot) && /[^a-z]/.test(n[mot.length])));
+}
+// Titre sans le type : « TP - Fourier.pdf » devient « Fourier »
+function titreDuNom(nom) {
+  const m = nom.normalize("NFC").match(/^(.+?)(?:\s+[-–—]\s*|\s*[_:]\s*)(.+\.[^.]+)$/);
+  return joli(m && types.some(t => t.noms.includes(net(m[1]))) ? m[2] : nom);
+}
+function trouverType(dossier, nom) {
+  const d = net(dossier), connu = types.find(t => t.noms.includes(d)) || typeDuNom(nom)?.t;
+  if (connu) return connu;
+  return dossier ? { nom: joli(dossier + ".x"), code: code(dossier) } : { nom: "Autres documents", code: "autres-documents" };
 }
 async function classer(fichiers) {
   const liens = [];
@@ -117,12 +128,18 @@ async function classer(fichiers) {
     if (s.some(x => /^[._]/.test(x)) || net(s[0]) === "commun") continue;
     if (s.slice(1, -1).some(x => /^(images?|img|assets|fonts|css|js)$|_(files|fichiers)$/i.test(x))) continue;
     if (s.length === 1 && /^(index|404)\.html?$/i.test(nom)) continue;
-    const base = { matiere: s.length > 1 ? s[0] : "À classer", type: s.length > 2 ? s[1] : "", chapitre: s.slice(2, -1).map(x => joli(x + ".x")).join(", ") };
+    const base = { matiere: s.length > 1 ? s[0] : "À classer", type: s.length > 2 ? s[1] : "", nom,
+      chapitre: s.slice(2, -1).map(x => joli(x + ".x")).join(", ") };
+    // Sous-dossier libre (« Algèbre ») et type dans le nom du fichier : le sous-dossier devient le chapitre
+    if (base.type && !types.some(t => t.noms.includes(net(base.type))) && typeDuNom(nom)) { base.chapitre = joli(base.type + ".x"); base.type = ""; }
     if (/^liens?\.txt$/i.test(nom)) { liens.push([chemin, base]); continue; }
     if (!FORMATS[ext]) continue;
     const page = /^html?$/.test(ext);
-    ajouter(base, { titre: joli(nom), source: url(chemin), lien: page ? "commun/lecteur.html?page=" + encodeURIComponent(chemin) : url(chemin), format: FORMATS[ext], sha, page });
+    ajouter(base, { titre: titreDuNom(nom), source: url(chemin), lien: page ? "commun/lecteur.html?page=" + encodeURIComponent(chemin) : url(chemin), format: FORMATS[ext], sha, page, fichier: nom, direct: s.length === 2 });
   }
+  // Une fiche sortie de son ancien sous-dossier n'apparaît qu'une fois, même si l'ancienne copie est encore sur GitHub
+  const cle = d => d.matiere.code + "|" + d.type.code + "|" + net(titreDuNom(d.fichier)), directs = new Set(docs.filter(d => d.direct).map(cle));
+  docs = docs.filter(d => d.direct || !d.page || !directs.has(cle(d)));
   await Promise.all(liens.map(async ([chemin, base]) => {
     try {
       const r = await fetch(url(chemin), { cache: "no-cache" });
@@ -135,7 +152,7 @@ async function classer(fichiers) {
   }));
 }
 function ajouter(base, d) {
-  docs.push({ ...d, chapitre: base.chapitre, matiere: trouverMatiere(base.matiere), type: trouverType(base.type) });
+  docs.push({ ...d, chapitre: base.chapitre, matiere: trouverMatiere(base.matiere), type: trouverType(base.type, base.nom) });
 }
 // Remplace le nom du fichier par le <title> de la page (on ne lit que le début du fichier)
 async function lireTitres() {

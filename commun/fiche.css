@@ -48,8 +48,9 @@ svg text.tension{fill:var(--tension);stroke:none}svg text.courant{fill:var(--cou
 
 /* Schémas : <figure><svg class="schema">…</svg><figcaption>…</figcaption></figure> */
 figure{margin:20px 0}
-figure img,figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
-figure svg{width:100%}
+/* « :not(.katex svg) » : les flèches des vecteurs dans une légende sont aussi des SVG, il ne faut pas les agrandir */
+figure img,figure svg:not(.katex svg){display:block;max-width:100%;height:auto;margin:0 auto}
+figure svg:not(.katex svg){width:100%}
 .schema{fill:none;stroke:var(--encre);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .schema text{fill:var(--encre);stroke:none;font:italic 21px KaTeX_Main,"STIX Two Text","Times New Roman",serif}
 .schema .plein{fill:var(--encre)}
@@ -58,6 +59,10 @@ figcaption{margin-top:8px;font-size:16px;color:var(--doux)}
 /* Deux colonnes qui passent l'une sous l'autre sur téléphone */
 .deux{display:flex;flex-wrap:wrap;align-items:center;gap:20px 48px}
 .deux>*{flex:1 1 320px;min-width:0;margin-top:0;margin-bottom:0}
+
+/* Sur grand écran, le schéma reste visible pendant qu'on lit la démonstration à côté */
+@media (min-width:1040px){.deux>figure{position:sticky;top:20px}}
+@media print{.deux>figure{position:static}}
 
 /* Données et inconnues avec accolades */
 .accolades{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px 12px;align-items:center}
