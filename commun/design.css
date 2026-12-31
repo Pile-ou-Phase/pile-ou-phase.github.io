@@ -57,3 +57,6 @@
 .site-theme .plein{fill:currentColor}
 @media (prefers-reduced-motion:reduce){.site-marque svg{transition:none}}
 @media (max-width:480px){.site-haut{gap:8px}.site-marque{font-size:20px;gap:8px}.site-marque svg{width:32px;height:32px}.site-liens{gap:4px 12px;font-size:15px}}
+
+/* Mots trouvés par la recherche */
+mark{background:color-mix(in srgb,var(--bandeau) 30%,transparent);color:inherit;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--bandeau) 30%,transparent)}

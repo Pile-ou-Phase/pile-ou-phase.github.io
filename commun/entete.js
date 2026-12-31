@@ -27,5 +27,16 @@
     maj();
     return h;
   };
+  // Adresse de chaque section d'un cours (Cours.html#nom-du-titre), la même pour le cours et pour la recherche
+  window.ancres = titres => {
+    const pris = new Set(titres.map(h => h.id).filter(Boolean));
+    for (const h of titres) {
+      if (h.id) continue;
+      const base = h.textContent.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
+      let id = base;
+      for (let n = 2; pris.has(id); n++) id = base + "-" + n;
+      pris.add(id); h.id = id;
+    }
+  };
   window.outilsDuCours = () => [];   // encore appelée par les anciennes pages gardées en mémoire par un navigateur
 })();
