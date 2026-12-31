@@ -1,6 +1,6 @@
 /* Page d'accueil : lit les dossiers du dépôt GitHub et construit le site. Rien à modifier ici pour changer le design ou les matières. */
 (async () => {
-for (const f of ["entete.js", "banc.js", "recherche.js"]) await new Promise(ok => { const s = document.createElement("script"); s.src = "commun/" + f; s.onload = s.onerror = ok; document.head.append(s); });
+await Promise.all(["entete.js", "banc.js", "recherche.js"].map(f => new Promise(ok => { const s = document.createElement("script"); s.async = false; s.src = "commun/" + f; s.onload = s.onerror = ok; document.head.append(s); })));
 const { nom: NOM, matieres: MATIERES, types: TYPES, parcours: PARCOURS } = SITE;
 
 document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="types" aria-label="Types de documents"></nav></div>
@@ -9,7 +9,7 @@ document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="typ
   <span>${SITE.pied}</span>
   <a id="erreur" href="#/">Signaler une erreur</a>
 </div></footer>`;
-document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher une notion dans les cours" placeholder="Rechercher une notion" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></form>`));
+document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0])));
 
 const ICONES = {
   circuit: "M8 14H16M32 14H41V36H29M23 36H8V14M16 8H32V20H16ZM29 28V44M23 32V40",
@@ -75,22 +75,21 @@ function depot() {
   const p = location.pathname.split("/")[1];
   return { compte: h.split(".")[0], nom: p && !/\.html?$/i.test(p) ? p : h };
 }
-async function lireListe(d) {
-  const cle = "liste:" + d.compte + "/" + d.nom, ancien = garde.lire(cle);
-  const sources = [
-    async () => {
-      const r = await fetch(`https://api.github.com/repos/${d.compte}/${d.nom}/git/trees/HEAD?recursive=1`, { cache: "no-cache" });
-      if (!r.ok) throw r.status;
-      return (await r.json()).tree.filter(x => x.type === "blob").map(x => [x.path, x.sha]);
-    },
-    async () => {
-      const r = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${d.compte}/${d.nom}@main?structure=flat`);
-      if (!r.ok) throw r.status;
-      return (await r.json()).files.map(x => [x.name.replace(/^\//, ""), x.hash]);
-    }
-  ];
-  for (const s of sources) { try { const f = await s(); garde.ecrire(cle, { quand: Date.now(), f }); return f; } catch {} if (ancien) return ancien.f; }
-  return null;
+// Liste des fichiers en ligne : [chemin, empreinte, titre]. Elle vient de commun/liste.json, que GitHub refait à chaque mise en ligne.
+// L'API de GitHub n'ajoute que les empreintes (pour ne relire que les pages modifiées), une fois par mise en ligne : sans elle, tout marche.
+async function json(adresse) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+  try { const r = await fetch(adresse, { cache: "no-cache", signal: stop.signal }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
+}
+async function lireListe(d, ancien) {
+  const locale = await json("commun/liste.json");
+  if (locale && ancien?.version === locale.version) return ancien;
+  const avant = new Map((ancien?.f || []).map(x => [x[0], x]));
+  const api = d && await json(`https://api.github.com/repos/${d.compte}/${d.nom}/git/trees/HEAD?recursive=1`);
+  const shas = new Map((api?.tree || []).filter(x => x.type === "blob").map(x => [x.path, x.sha]));
+  const chemins = locale ? locale.fichiers.map(p => p.replace(/^\//, "")) : [...shas.keys()];
+  if (!chemins.length) return ancien;
+  return { version: locale?.version, f: chemins.map(p => [p, shas.get(p) || null, avant.get(p)?.[2], avant.get(p)?.[1]]) };
 }
 function trouverMatiere(dossier) {
   const c = code(dossier);
@@ -119,9 +118,10 @@ function trouverType(dossier, nom) {
   return dossier ? { nom: joli(dossier + ".x"), code: code(dossier) } : { nom: "Autres documents", code: "autres-documents" };
 }
 async function classer(fichiers) {
+  docs = [];
   const liens = [], nfc = x => x.normalize("NFC"), presents = new Set(fichiers.map(f => nfc(f[0])));
   const caches = new Set((SITE.masquer || []).filter(m => typeof m === "string" || presents.has(nfc(m[1]))).map(m => nfc(typeof m === "string" ? m : m[0])));
-  for (const [chemin, sha] of fichiers) {
+  for (const [chemin, sha, titre, avant] of fichiers) {
     const s = chemin.split("/"), nom = s[s.length - 1], ext = nom.split(".").pop().toLowerCase();
     if (caches.has(nfc(chemin))) continue;
     if (s.some(x => /^[._]/.test(x)) || ["commun", "outils"].includes(net(s[0]))) continue;
@@ -134,7 +134,7 @@ async function classer(fichiers) {
     if (/^liens?\.txt$/i.test(nom)) { liens.push([chemin, base]); continue; }
     if (!FORMATS[ext]) continue;
     const page = /^html?$/.test(ext);
-    ajouter(base, { titre: titreDuNom(nom), source: url(chemin), lien: page ? "commun/lecteur.html?page=" + encodeURIComponent(chemin) : url(chemin), format: FORMATS[ext], sha, page, fichier: nom, direct: s.length === 2 });
+    ajouter(base, { titre: titre || titreDuNom(nom), chemin, avant, source: url(chemin), lien: page ? "commun/lecteur.html?page=" + encodeURIComponent(chemin) : url(chemin), format: FORMATS[ext], sha, page, fichier: nom, direct: s.length === 2 });
   }
   // Une fiche sortie de son ancien sous-dossier n'apparaît qu'une fois, même si l'ancienne copie est encore sur GitHub
   const cle = d => d.matiere.code + "|" + d.type.code + "|" + net(titreDuNom(d.fichier)), directs = new Set(docs.filter(d => d.direct).map(cle));
@@ -157,10 +157,12 @@ function ajouter(base, d) {
 const nb = n => n + (n > 1 ? " documents" : " document");
 const messageVide = texte => el("p", { class: "vide" }, etat === "chargement" ? "Chargement des documents…" : etat === "erreur" ? "La liste des documents ne répond pas pour le moment. Recharge la page dans quelques minutes." : texte);
 
-function liste(ds, info) {
+const adresse = (d, s, mot) => { const x = mot ? "mot=" + encodeURIComponent(mot) : ""; return (d.contenu.modele ? d.source + (x && "?" + x) : d.lien + (x && "&" + x)) + (s.ancre ? "#" + encodeURIComponent(s.ancre) : ""); };
+const sections = d => { const l = (d.contenu?.sections || []).filter(s => s.ancre && !s.sous); return l.length ? el("ul", { class: "sections", "aria-label": "Sections" }, ...l.map(s => el("li", {}, el("a", { href: adresse(d, s) }, s.titre)))) : null; };
+function liste(ds, info, detail) {
   const ul = el("ul", { class: "docs" });
   for (const d of [...ds].sort((a, b) => compare(a.chapitre + (a.fichier || a.titre), b.chapitre + (b.fichier || b.titre))))
-    ul.append(el("li", {}, el("a", { href: d.lien }, el("span", { class: "doc-titre" }, d.titre), el("span", { class: "doc-info" }, [info && info(d), d.chapitre, d.format].filter(Boolean).join(", ")))));
+    ul.append(el("li", {}, el("a", { href: d.lien }, el("span", { class: "doc-titre" }, d.titre), el("span", { class: "doc-info" }, [info && info(d), d.chapitre, d.page ? "" : d.format].filter(Boolean).join(", "))), detail ? sections(d) : null));
   return ul;
 }
 function vueAccueil() {
@@ -203,7 +205,7 @@ function vueMatiere(c) {
   const ds = docs.filter(d => d.matiere.code === c), ordre = [...types];
   for (const d of ds) if (!ordre.some(t => t.code === d.type.code)) ordre.push(d.type);
   const blocs = ordre.map(t => [t, ds.filter(d => d.type.code === t.code)]).filter(x => x[1].length)
-    .map(([t, x]) => el("section", { class: "bloc" }, el("h2", {}, t.nom), liste(x)));
+    .map(([t, x]) => el("section", { class: "bloc" }, el("h2", {}, t.nom), liste(x, null, true)));
   return cadre(menu(c), m.nom, m.nom, m.ic, blocs.length ? blocs : [messageVide("Pas encore de document dans cette matière.")]);
 }
 function vueType(c) {
@@ -214,6 +216,25 @@ function vueType(c) {
     .map(([m, x]) => el("section", { class: "bloc" }, el("h2", {}, m.nom), liste(x)));
   return cadre(menu(), t.nom, t.nom, null, blocs.length ? blocs : [messageVide("Pas encore de document de ce type.")]);
 }
+// Index alphabétique : les titres de sections de tous les cours, classés sans leur article
+function vueIndex() {
+  const par = new Map(), nu = t => t.replace(/^(les?|la|un|une|des|du|de la|ce que|ce qu)\s+|^(l|d|qu)[’']/i, "");
+  for (const d of docs) for (const s of d.contenu?.sections || []) if (s.ancre && s.titre) {
+    const cle = net(nu(s.titre)), l = /^[a-z]/.test(cle) ? cle[0].toUpperCase() : "#";
+    if (!par.has(l)) par.set(l, []);
+    par.get(l).push({ d, s, cle });
+  }
+  const lettres = [...par.keys()].sort(compare), maj = t => t.charAt(0).toUpperCase() + t.slice(1);
+  if (!lettres.length) return cadre(menu(), "Index", "Index des notions", null, [messageVide("L'index se remplit pendant la lecture des cours.")]);
+  const barre = el("nav", { class: "lettres", "aria-label": "Lettres" }, ...lettres.map(l => {
+    const a = el("a", { href: "#/index" }, l);
+    a.addEventListener("click", e => { e.preventDefault(); $("lettre-" + l).scrollIntoView(); });
+    return a;
+  }));
+  return cadre(menu(), "Index", "Index des notions", null, [barre, ...lettres.map(l => el("section", { class: "bloc index", id: "lettre-" + l }, el("h2", {}, l),
+    el("ul", {}, ...par.get(l).sort((a, b) => compare(a.cle, b.cle)).map(({ d, s }) => el("li", {}, el("a", { href: adresse(d, s) }, maj(nu(s.titre))), el("span", {}, d.titre))))))]);
+}
+let filtre = { q: "", code: "" };
 function vueRecherche(q) {
   if (!window.Recherche) return cadre(menu(), "Recherche", "Recherche", null, [messageVide("La recherche ne s'est pas chargée. Recharge la page.")]);
   const r = Recherche.chercher(docs, q), lecture = Recherche.etat, corps = [], gras = x => Recherche.marquer(x, r.termes);
@@ -223,9 +244,7 @@ function vueRecherche(q) {
   if (r.docs.length || enCours) corps.push(el("p", { class: "bilan", role: "status" }, r.corrige ? `Aucun résultat pour « ${q} ». Résultats pour « ${r.mot} » : ` : "",
     r.docs.length ? (r.passages ? nombre(r.passages, "passage") + " dans " : "") + nombre(r.docs.length, "document") + "." : "", enCours));
   if (ms.length) corps.push(el("p", { class: "raccourcis" }, ms.length > 1 ? "Matières : " : "Matière : ", ...ms.flatMap((m, i) => [i ? ", " : "", el("a", { href: "#/matiere/" + m.code }, m.nom)])));
-  // Page faite avec le modèle : lien direct vers la section. Sinon, lecteur.html garde la même section et les mêmes mots.
-  const lien = (d, s) => (d.contenu.modele ? d.source + "?" : d.lien + "&") + "mot=" + encodeURIComponent(r.mot) + (s.ancre ? "#" + encodeURIComponent(s.ancre) : "");
-  const passage = (d, s) => el("li", {}, el("a", { href: lien(d, s) }, el("span", { class: "passage-titre" }, gras(s.titre || "Introduction")), el("span", { class: "passage-texte" }, gras(Recherche.extrait(s, r.termes)))));
+  const passage = (d, s) => el("li", {}, el("a", { href: adresse(d, s, r.mot) }, el("span", { class: "passage-titre" }, gras(s.titre || "Introduction")), el("span", { class: "passage-texte" }, gras(Recherche.extrait(s, r.termes)))));
   const cours = ({ d, liste }) => {
     const ul = el("ul", { class: "passages" }, ...liste.slice(0, 3).map(x => passage(d, x.s))), reste = liste.slice(3);
     const bloc = el("section", { class: "trouve" }, el("h2", {}, el("a", { href: d.lien }, gras(d.titre))), el("p", { class: "doc-info" }, [d.matiere.nom, d.chapitre, d.page ? "" : d.format].filter(Boolean).join(", ")), liste.length ? ul : null);
@@ -236,8 +255,18 @@ function vueRecherche(q) {
     }
     return bloc;
   };
-  const suite = r.docs.slice(12);
-  corps.push(...r.docs.slice(0, 12).map(cours));
+  // Résultats nombreux : on peut ne garder qu'une matière
+  if (filtre.q !== q) filtre = { q, code: "" };
+  const parMatiere = new Map();
+  for (const x of r.docs) parMatiere.set(x.d.matiere, (parMatiere.get(x.d.matiere) || 0) + 1);
+  if (r.docs.length > 5 && parMatiere.size > 1) corps.push(el("div", { class: "filtre", role: "group", "aria-label": "Filtrer par matière" },
+    ...[[{ nom: "Tout", code: "" }, r.docs.length], ...[...parMatiere].sort((a, b) => b[1] - a[1])].map(([m, n]) => {
+      const b = el("button", { type: "button", "aria-pressed": String(filtre.code === m.code) }, `${m.nom} (${n})`);
+      b.addEventListener("click", () => { filtre.code = m.code; afficher(false); $("vue").querySelector(".filtre [aria-pressed=true]").focus(); });
+      return b;
+    })));
+  const gardes = r.docs.filter(x => !filtre.code || x.d.matiere.code === filtre.code), suite = gardes.slice(12);
+  corps.push(...gardes.slice(0, 12).map(cours));
   if (suite.length) {
     const b = el("button", { type: "button", class: "plus" }, suite.length > 1 ? `Voir les ${suite.length} autres documents` : "Voir l'autre document");
     b.addEventListener("click", () => { const l = suite.map(cours); b.replaceWith(...l); l[0].querySelector("a").focus(); });
@@ -248,7 +277,7 @@ function vueRecherche(q) {
 }
 function afficher(haut) {
   let [, vue, arg = ""] = location.hash.split("/").map(x => { try { return decodeURIComponent(x); } catch { return x; } });
-  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
+  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "recherche" && arg ? vueRecherche(arg) : vue === "index" ? vueIndex() : vueAccueil();
   $("vue").replaceChildren(c);
   $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
   const h = $("vue").querySelector("h1").textContent;
@@ -264,24 +293,25 @@ $("q").addEventListener("input", e => {
   history.replaceState(null, "", v ? "#/recherche/" + encodeURIComponent(v) : "#/");
   clearTimeout(attente); attente = setTimeout(afficher, 120, false);
 });
-document.querySelector(".recherche").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
 addEventListener("hashchange", () => afficher(true));
 $("vue").addEventListener("click", e => { if (e.target.closest('a[href="#/matieres"]') && location.hash === "#/matieres") $("matieres").scrollIntoView(); });
 
 (async function () {
-  const d = depot();
-  if (!d) etat = "pret";
+  const d = depot(), ancien = garde.lire("liste");
+  if (ancien) { await classer(ancien.f); etat = "pret"; }
   afficher(true);
-  if (!d) return;
-  const gh = `https://github.com/${d.compte}/${d.nom}`;
-  $("erreur").href = gh + "/issues";
-  const f = await lireListe(d);
-  if (f) { await classer(f); etat = "pret"; } else etat = "erreur";
+  if (d) $("erreur").href = `https://github.com/${d.compte}/${d.nom}/issues`; else $("erreur").remove();
+  const l = await lireListe(d, ancien);
+  if (l && l !== ancien) await classer(l.f);
+  etat = l || !d ? "pret" : "erreur";
   afficher(false);
-  if (f && window.Recherche) {
-    // La page n'est refaite que pour montrer du nouveau : titres au départ, puis résultats pendant la lecture des cours
-    let prevu = 0;
-    await Recherche.indexer(docs, () => { prevu = prevu || setTimeout(() => { prevu = 0; afficher(false); }, 250); });
-  }
+  if (!l || !window.Recherche) return;
+  // La page n'est refaite que pour montrer du nouveau : titres au départ, puis résultats pendant la lecture des cours
+  let prevu = 0;
+  await Recherche.indexer(docs, () => { prevu = prevu || setTimeout(() => { prevu = 0; afficher(false); }, 250); });
+  const lus = new Map(docs.map(x => [x.chemin, x]));
+  garde.ecrire("liste", { version: l.version, f: l.f.map(([p, sha]) => [p, sha || lus.get(p)?.sha || null, lus.get(p)?.contenu ? lus.get(p).titre : undefined]) });
+  const garder = await navigator.serviceWorker?.ready;
+  garder?.active?.postMessage({ version: l.version, fichiers: l.f.map(x => x[0]) });
 })();
 })();

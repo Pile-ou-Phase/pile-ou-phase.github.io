@@ -10,10 +10,17 @@
     l.rel = "icon"; l.href = "data:image/svg+xml," + encodeURIComponent(PIECE.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
     document.head.append(l);
   }
-  window.enTete = (SITE, racine, milieu = "") => {
+  // Recherche dans l'en-tête de chaque page. Sur l'accueil, accueil.js affiche les résultats pendant la frappe ; ailleurs, Entrée y mène.
+  const CHAMP = `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher une notion dans les cours" placeholder="Rechercher une notion" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></form>`;
+  addEventListener("keydown", e => {   // touche « / » : aller à la recherche
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+    const q = document.getElementById("q");
+    if (q) { e.preventDefault(); q.focus(); q.select(); }
+  });
+  window.enTete = (SITE, racine) => {
     const h = document.createElement("div");
     h.className = "site-haut"; h.setAttribute("role", "banner");
-    h.innerHTML = `<a class="site-marque" href="${racine}">${PIECE}<span>${SITE.nom}</span></a>${milieu}<div class="site-liens"><a href="${racine}#/matieres">Cours</a><button type="button" class="site-theme"></button></div>`;
+    h.innerHTML = `<a class="site-marque" href="${racine}">${PIECE}<span>${SITE.nom}</span></a>${CHAMP}<div class="site-liens"><a href="${racine}#/matieres">Cours</a><a href="${racine}#/index">Index</a><button type="button" class="site-theme"></button></div>`;
     const b = h.querySelector("button"), maj = () => {
       const s = html.dataset.theme === "sombre";
       b.innerHTML = s ? SOLEIL : LUNE;
@@ -25,6 +32,14 @@
       maj();
     });
     maj();
+    h.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      const q = h.querySelector("#q"), v = q.value.trim();
+      if (window.banc) q.blur(); else if (v) location.href = racine + "#/recherche/" + encodeURIComponent(v);
+    });
+    // Copie du site pour le lire sans réseau (sw.js, à la racine)
+    const base = new URL(racine);
+    if (navigator.serviceWorker && base.origin === location.origin) navigator.serviceWorker.register(new URL("sw.js", base)).catch(() => {});
     return h;
   };
   // Adresse de chaque section d'un cours (Cours.html#nom-du-titre), la même pour le cours et pour la recherche

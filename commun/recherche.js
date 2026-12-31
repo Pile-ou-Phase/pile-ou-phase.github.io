@@ -77,8 +77,9 @@
       const m = base.transaction("pages").objectStore("pages"), [cles, valeurs] = await Promise.all([attendre(m.getAllKeys()), attendre(m.getAll())]);
       cles.forEach((c, i) => connues.set(c, valeurs[i]));
     } catch {}
-    const cle = d => FORME + ":" + d.sha, poser = (d, p) => { d.contenu = p; if (p.titre) d.titre = p.titre; etat.lus++; mots = null; };
-    const aLire = pages.filter(d => { const p = connues.get(cle(d)); if (p) poser(d, p); return !p; });
+    const cle = d => FORME + ":" + d.sha, poser = (d, p) => { if (!d.contenu) etat.lus++; d.contenu = p; if (p.titre) d.titre = p.titre; mots = null; };
+    etat.lus = 0; etat.pret = false;
+    const aLire = pages.filter(d => { const p = d.sha && connues.get(cle(d)), vieux = p || connues.get(FORME + ":" + d.avant); if (vieux) poser(d, vieux); return !p; });   // en attendant la nouvelle version, l'ancienne sert encore
     suite();
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let d; (d = aLire.shift());) {
@@ -87,12 +88,14 @@
           if (!r.ok) continue;
           const octets = await r.arrayBuffer(), p = decouper(new DOMParser().parseFromString(new TextDecoder().decode(octets), "text/html"));
           poser(d, p); suite();
-          if (base && await empreinte(octets) === d.sha) base.transaction("pages", "readwrite").objectStore("pages").put(p, cle(d));
+          const e = await empreinte(octets);
+          if (!d.sha) d.sha = e;   // GitHub n'a pas donné l'empreinte : celle du fichier reçu
+          if (base && e === d.sha) base.transaction("pages", "readwrite").objectStore("pages").put(p, cle(d));
         } catch (e) { console.warn("Page non lue : " + d.source, e); }
       }
     }));
     if (base) try {
-      const utiles = new Set(pages.map(cle)), m = base.transaction("pages", "readwrite").objectStore("pages");
+      const utiles = new Set(pages.flatMap(d => [cle(d), d.sha ? "" : FORME + ":" + d.avant])), m = base.transaction("pages", "readwrite").objectStore("pages");
       for (const c of connues.keys()) if (!utiles.has(c)) m.delete(c);
     } catch {}
     etat.pret = true; suite();
@@ -202,7 +205,7 @@
       if (!bons.length && !titre) { if (vus.size < termes.length) continue; partiels = partiels.sort((a, b) => b.note - a.note).slice(0, 2).map(p => ({ s: p.s, note: p.note / 4 })); } else partiels = [];
       const liste = [...bons, ...partiels].sort((a, b) => b.note - a.note);
       passages += liste.length;
-      trouves.push({ d, liste, note: (liste[0]?.note || 0) + Math.min(6, liste.length / 2) + (termes.every(t => t.un.test(d.titre)) ? 14 : titre ? 3 : 0) });
+      trouves.push({ d, liste, note: (liste[0]?.note || 0) + Math.min(6, liste.length / 2) + (termes.every(t => t.un.test(d.titre)) ? 14 : titre ? 3 : 0) + (net(d.titre).startsWith(termes[0].formes[0]) ? 8 : 0) });
     }
     return { docs: trouves.sort((a, b) => b.note - a.note), termes, corrige, passages, mot: corrige ? termes.map(t => t.formes[0]).join(" ") : q };
   }

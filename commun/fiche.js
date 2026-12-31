@@ -2,7 +2,7 @@
 (function () {
   const importee = "importee" in document.currentScript.dataset;   // page faite sans le modèle, ouverte par lecteur.html
   const racine = new URL("../", document.currentScript.src);   // adresse de l'accueil du site
-  const KATEX = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/";
+  const KATEX = racine + "commun/katex/";   // moteur des formules, version 0.16.11
   const code = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const el = (b, o, ...x) => { const e = Object.assign(document.createElement(b), o); e.append(...x); return e; };
   try { if (localStorage.getItem("theme") === "sombre") document.documentElement.dataset.theme = "sombre"; } catch {}
@@ -10,6 +10,12 @@
 
   if (![...document.querySelectorAll("link[rel=stylesheet]")].some(l => l.href === racine + "commun/fiche.css"))
     document.head.append(el("link", { rel: "stylesheet", href: racine + "commun/fiche.css" }));
+
+  // Tout est demandé en même temps, et exécuté dans l'ordre
+  const charger = src => new Promise((ok, non) => document.head.append(el("script", { src, async: false, onload: ok, onerror: non })));
+  const socle = [window.SITE ? null : charger(racine + "commun/reglages.js"), window.enTete ? null : charger(racine + "commun/entete.js")];
+  const katex = importee ? null : Promise.all([charger(KATEX + "katex.min.js"), charger(KATEX + "auto-render.min.js")]);
+  if (katex) katex.catch(() => {});
 
   function habiller() {
     const SITE = window.SITE;
@@ -95,10 +101,8 @@
     addEventListener("scroll", () => { attente = attente || requestAnimationFrame(maj); }, { passive: true });
     maj();
   }
-  const charger = src => new Promise((ok, non) => document.head.append(el("script", { src, onload: ok, onerror: non })));
   async function formules() {
-    await charger(KATEX + "katex.min.js");
-    await charger(KATEX + "contrib/auto-render.min.js");
+    await katex;
     rendre(document.body);
   }
   function rendre(e) {
@@ -152,10 +156,35 @@
     adresse.searchParams.delete("mot");
     history.replaceState(history.state, "", adresse);
   }
+  // Bas de page : document précédent et suivant de la même matière, d'après les fichiers réellement en ligne
+  async function voisins() {
+    const page = new URL(location.href), main = document.querySelector("main");
+    if (page.origin !== racine.origin || !page.pathname.startsWith(racine.pathname)) return;
+    const chemin = decodeURIComponent(page.pathname.slice(racine.pathname.length)).normalize("NFC"), dossier = chemin.slice(0, chemin.lastIndexOf("/") + 1);
+    if (!dossier || /^(commun|outils)\//.test(dossier)) return;
+    const r = await fetch(racine + "commun/liste.json", { cache: "no-cache" });
+    if (!r.ok) return;
+    const genre = p => p.slice(dossier.length).split(" - ")[0], titres = new Map();
+    try { for (const [p, , t] of JSON.parse(localStorage.getItem("liste")).f) titres.set(p.normalize("NFC"), t); } catch {}
+    const ancien = main.querySelector(".suite"), nom = a => decodeURIComponent(new URL(a.href).pathname.slice(racine.pathname.length)).normalize("NFC");
+    if (ancien) for (const a of ancien.querySelectorAll("a[href]")) titres.set(nom(a), titres.get(nom(a)) || a.textContent.replace(/[←→]/g, "").trim());
+    const caches = (window.SITE.masquer || []).map(m => typeof m === "string" ? m : m[0]);
+    const freres = (await r.json()).fichiers.map(p => p.replace(/^\//, "").normalize("NFC"))
+      .filter(p => p.startsWith(dossier) && !p.slice(dossier.length).includes("/") && /\.html?$/i.test(p) && genre(p) === genre(chemin) && !caches.includes(p))
+      .sort(new Intl.Collator("fr", { numeric: true }).compare);
+    const i = freres.indexOf(chemin);
+    if (i < 0) return;
+    const lien = (p, avant, apres) => el("a", { href: racine + p.split("/").map(encodeURIComponent).join("/") }, avant + (titres.get(p) || p.slice(dossier.length).replace(/\.[^.]+$/, "").replace(/^.*? - (\d+ )?/, "")) + apres);
+    const bas = el("div", { className: "suite" });
+    if (freres[i - 1]) bas.append(lien(freres[i - 1], "← ", ""));
+    if (freres[i + 1]) { const a = lien(freres[i + 1], "", " →"); a.style.marginLeft = "auto"; bas.append(a); }
+    if (ancien) ancien.remove();
+    if (bas.childNodes.length) main.append(bas);
+  }
   async function demarrer() {
-    if (!window.SITE) await charger(racine + "commun/reglages.js");
-    if (!window.enTete) await charger(racine + "commun/entete.js");
+    await Promise.all(socle);
     habiller();
+    if (!importee) voisins().catch(() => {});
     viser();
     const pret = importee ? Promise.resolve(adapter()) : formules().catch(() => {});
     const poses = importee ? null : outils(pret);
