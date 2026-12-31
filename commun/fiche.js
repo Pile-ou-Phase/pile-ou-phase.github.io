@@ -36,6 +36,7 @@
     const cadre = el("div", { className: "cadre" });
     main.before(cadre);
     const titres = [...main.querySelectorAll("h2")];
+    if (window.ancres) ancres([...main.querySelectorAll("h2,h3")]);
     if (titres.length > 1 && !(importee && main.querySelector("nav"))) {
       const s = el("div", { className: "sommaire", role: "navigation", ariaLabel: "Sommaire" }, el("b", {}, "Sommaire"));
       for (const h of titres) { h.id = h.id || code(h.textContent); s.append(el("a", { href: "#" + h.id }, h.textContent)); }
@@ -76,9 +77,6 @@
         pret.then(() => window.renderMathInElement && rendre(s));
       } catch (e) { console.warn("Outil non chargé : " + o.fichier, e); s.remove(); }
     }));
-    // Les outils ont décalé la page : on revient à la section demandée dans l'adresse
-    const cible = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (cible) cible.scrollIntoView({ behavior: "instant" });
   }
   // Avancement dans la page, section en cours, et dernier cours ouvert (gardé dans ce navigateur, pour « Reprendre »)
   function suivre(s, titres) {
@@ -129,11 +127,41 @@
       if (f && contraste(c, f) < 3) e.style.setProperty("color", lum(f) > .3 ? "var(--encre)" : "#fff", "important");
     }
   }
+  // Arrivée sur une section : on s'y remet quand les formules et les outils ont décalé la page, sauf si la lecture a commencé.
+  // Depuis la recherche (« ?mot=… »), les mots cherchés sont surlignés.
+  let lecture = false;
+  for (const e of ["wheel", "touchstart", "keydown", "mousedown"]) addEventListener(e, () => { lecture = true; }, { once: true, passive: true });
+  let premier = null;
+  function viser() {
+    let id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch {}
+    const section = id && document.getElementById(id);
+    if (lecture || !(section || premier)) return;
+    if (section) section.scrollIntoView({ behavior: "instant" });
+    if (premier && (!section || premier.getBoundingClientRect().bottom > innerHeight * .8)) premier.scrollIntoView({ behavior: "instant", block: "center" });
+  }
+  async function motsCherches() {
+    const adresse = new URL(location.href), mot = adresse.searchParams.get("mot");
+    if (!mot) return;
+    try {
+      if (!window.Recherche) await charger(racine + "commun/recherche.js");
+      const id = decodeURIComponent(location.hash.slice(1));
+      premier = Recherche.surligner(id && document.getElementById(id), mot, document.querySelector("main"));
+      for (let d = premier && premier.closest("details:not([open])"); d; d = d.parentElement.closest("details:not([open])")) d.open = true;
+    } catch (e) { console.warn("Mots non surlignés", e); }
+    adresse.searchParams.delete("mot");
+    history.replaceState(history.state, "", adresse);
+  }
   async function demarrer() {
     if (!window.SITE) await charger(racine + "commun/reglages.js");
     if (!window.enTete) await charger(racine + "commun/entete.js");
     habiller();
-    if (importee) adapter(); else outils(formules().catch(() => {}));
+    viser();
+    const pret = importee ? Promise.resolve(adapter()) : formules().catch(() => {});
+    const poses = importee ? null : outils(pret);
+    await pret; await motsCherches(); viser();
+    await poses; viser();
+    if (document.fonts) document.fonts.ready.then(viser);
   }
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", demarrer) : demarrer();
   // À l'impression, les corrections s'ouvrent

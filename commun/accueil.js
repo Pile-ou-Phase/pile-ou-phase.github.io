@@ -1,6 +1,6 @@
 /* Page d'accueil : lit les dossiers du dépôt GitHub et construit le site. Rien à modifier ici pour changer le design ou les matières. */
 (async () => {
-for (const f of ["entete.js", "banc.js"]) await new Promise(ok => { const s = document.createElement("script"); s.src = "commun/" + f; s.onload = s.onerror = ok; document.head.append(s); });
+for (const f of ["entete.js", "banc.js", "recherche.js"]) await new Promise(ok => { const s = document.createElement("script"); s.src = "commun/" + f; s.onload = s.onerror = ok; document.head.append(s); });
 const { nom: NOM, matieres: MATIERES, types: TYPES, parcours: PARCOURS } = SITE;
 
 document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="types" aria-label="Types de documents"></nav></div>
@@ -9,7 +9,7 @@ document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="typ
   <span>${SITE.pied}</span>
   <a id="erreur" href="#/">Signaler une erreur</a>
 </div></footer>`;
-document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher un cours" placeholder="Rechercher un cours" autocomplete="off"></form>`));
+document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher une notion dans les cours" placeholder="Rechercher une notion" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></form>`));
 
 const ICONES = {
   circuit: "M8 14H16M32 14H41V36H29M23 36H8V14M16 8H32V20H16ZM29 28V44M23 32V40",
@@ -153,30 +153,6 @@ async function classer(fichiers) {
 function ajouter(base, d) {
   docs.push({ ...d, chapitre: base.chapitre, matiere: trouverMatiere(base.matiere), type: trouverType(base.type, base.nom) });
 }
-// Remplace le nom du fichier par le <title> de la page (on ne lit que le début du fichier)
-async function lireTitres() {
-  const connus = garde.lire("titres") || {}, aLire = docs.filter(d => d.page && !connus[d.sha]);
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let d; (d = aLire.shift());) {
-      try {
-        const r = await fetch(d.source);
-        if (!r.ok) continue;
-        const lecteur = r.body.getReader(), dec = new TextDecoder();
-        let debut = "";
-        for (let fini; debut.length < 60000 && !/<\/title>/i.test(debut);) {
-          const b = await lecteur.read(); fini = b.done; if (fini) break;
-          debut += dec.decode(b.value, { stream: true });
-        }
-        lecteur.cancel().catch(() => {});
-        const t = new DOMParser().parseFromString(debut, "text/html").title.trim();
-        if (t) connus[d.sha] = t;
-      } catch {}
-    }
-  }));
-  for (const d of docs) if (connus[d.sha]) d.titre = connus[d.sha];
-  garde.ecrire("titres", connus);
-}
-
 /* ---------- Affichage ---------- */
 const nb = n => n + (n > 1 ? " documents" : " document");
 const messageVide = texte => el("p", { class: "vide" }, etat === "chargement" ? "Chargement des documents…" : etat === "erreur" ? "La liste des documents ne répond pas pour le moment. Recharge la page dans quelques minutes." : texte);
@@ -239,16 +215,39 @@ function vueType(c) {
   return cadre(menu(), t.nom, t.nom, null, blocs.length ? blocs : [messageVide("Pas encore de document de ce type.")]);
 }
 function vueRecherche(q) {
-  const mots = net(q).split(" ").filter(Boolean), va = s => mots.every(m => net(s).includes(m));
-  const ds = docs.filter(d => va([d.titre, d.matiere.nom, d.type.nom, d.chapitre].join(" "))), ms = toutes().filter(m => va(m.nom));
-  const corps = [];
-  if (ms.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Matières"), el("ul", { class: "docs" }, ...ms.map(m => el("li", {}, el("a", { href: "#/matiere/" + m.code }, el("span", { class: "doc-titre" }, m.nom)))))));
-  if (ds.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Documents"), liste(ds, d => d.matiere.nom)));
-  return cadre(menu(), "Recherche", "Recherche : " + q, null, corps.length ? corps : [messageVide("Rien trouvé. Essaie un mot plus court, par exemple « moteur » ou « réseau ».")]);
+  if (!window.Recherche) return cadre(menu(), "Recherche", "Recherche", null, [messageVide("La recherche ne s'est pas chargée. Recharge la page.")]);
+  const r = Recherche.chercher(docs, q), lecture = Recherche.etat, corps = [], gras = x => Recherche.marquer(x, r.termes);
+  const ms = r.termes.length ? toutes().filter(m => r.termes.every(t => t.un.test(m.nom))) : [];
+  const nombre = (n, mot) => n + " " + mot + (n > 1 ? "s" : "");
+  const enCours = etat === "pret" && docs.length && !lecture.pret ? ` Lecture des cours en cours (${lecture.lus} sur ${lecture.total}).` : "";
+  if (r.docs.length || enCours) corps.push(el("p", { class: "bilan", role: "status" }, r.corrige ? `Aucun résultat pour « ${q} ». Résultats pour « ${r.mot} » : ` : "",
+    r.docs.length ? (r.passages ? nombre(r.passages, "passage") + " dans " : "") + nombre(r.docs.length, "document") + "." : "", enCours));
+  if (ms.length) corps.push(el("p", { class: "raccourcis" }, ms.length > 1 ? "Matières : " : "Matière : ", ...ms.flatMap((m, i) => [i ? ", " : "", el("a", { href: "#/matiere/" + m.code }, m.nom)])));
+  // Page faite avec le modèle : lien direct vers la section. Sinon, lecteur.html garde la même section et les mêmes mots.
+  const lien = (d, s) => (d.contenu.modele ? d.source + "?" : d.lien + "&") + "mot=" + encodeURIComponent(r.mot) + (s.ancre ? "#" + encodeURIComponent(s.ancre) : "");
+  const passage = (d, s) => el("li", {}, el("a", { href: lien(d, s) }, el("span", { class: "passage-titre" }, gras(s.titre || "Introduction")), el("span", { class: "passage-texte" }, gras(Recherche.extrait(s, r.termes)))));
+  const cours = ({ d, liste }) => {
+    const ul = el("ul", { class: "passages" }, ...liste.slice(0, 3).map(x => passage(d, x.s))), reste = liste.slice(3);
+    const bloc = el("section", { class: "trouve" }, el("h2", {}, el("a", { href: d.lien }, gras(d.titre))), el("p", { class: "doc-info" }, [d.matiere.nom, d.chapitre, d.page ? "" : d.format].filter(Boolean).join(", ")), liste.length ? ul : null);
+    if (reste.length) {
+      const b = el("button", { type: "button", class: "plus" }, reste.length > 1 ? `Voir les ${reste.length} autres passages` : "Voir l'autre passage");
+      b.addEventListener("click", () => { const l = reste.map(x => passage(d, x.s)); ul.append(...l); b.remove(); l[0].firstChild.focus(); });
+      bloc.append(b);
+    }
+    return bloc;
+  };
+  const suite = r.docs.slice(12);
+  corps.push(...r.docs.slice(0, 12).map(cours));
+  if (suite.length) {
+    const b = el("button", { type: "button", class: "plus" }, suite.length > 1 ? `Voir les ${suite.length} autres documents` : "Voir l'autre document");
+    b.addEventListener("click", () => { const l = suite.map(cours); b.replaceWith(...l); l[0].querySelector("a").focus(); });
+    corps.push(b);
+  }
+  if (!r.docs.length && !ms.length && !enCours) corps.push(messageVide("Rien trouvé dans les cours. Essaie un mot plus court ou un autre nom de la même notion."));
+  return cadre(menu(), "Recherche", "Recherche : " + q, null, corps);
 }
 function afficher(haut) {
-  let [, vue, arg] = decodeURIComponent(location.hash).split("/");
-  arg = arg || "";
+  let [, vue, arg = ""] = location.hash.split("/").map(x => { try { return decodeURIComponent(x); } catch { return x; } });
   const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
   $("vue").replaceChildren(c);
   $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
@@ -259,12 +258,13 @@ function afficher(haut) {
   if (haut) scrollTo({ top: 0, behavior: "instant" });
   if (haut && vue === "matieres") $("matieres").scrollIntoView();
 }
+let attente;
 $("q").addEventListener("input", e => {
-  const v = e.target.value.replace(/\//g, " ").trim();
+  const v = e.target.value.trim();
   history.replaceState(null, "", v ? "#/recherche/" + encodeURIComponent(v) : "#/");
-  afficher(false);
+  clearTimeout(attente); attente = setTimeout(afficher, 120, false);
 });
-document.querySelector(".recherche").addEventListener("submit", e => e.preventDefault());
+document.querySelector(".recherche").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
 addEventListener("hashchange", () => afficher(true));
 $("vue").addEventListener("click", e => { if (e.target.closest('a[href="#/matieres"]') && location.hash === "#/matieres") $("matieres").scrollIntoView(); });
 
@@ -278,6 +278,10 @@ $("vue").addEventListener("click", e => { if (e.target.closest('a[href="#/matier
   const f = await lireListe(d);
   if (f) { await classer(f); etat = "pret"; } else etat = "erreur";
   afficher(false);
-  if (f) { await lireTitres(); afficher(false); }
+  if (f && window.Recherche) {
+    // La page n'est refaite que pour montrer du nouveau : titres au départ, puis résultats pendant la lecture des cours
+    let prevu = 0;
+    await Recherche.indexer(docs, () => { prevu = prevu || setTimeout(() => { prevu = 0; afficher(false); }, 250); });
+  }
 })();
 })();

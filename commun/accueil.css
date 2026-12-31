@@ -103,3 +103,18 @@ h1{margin:0;font-size:clamp(36px,4.8vw,62px);line-height:1.02;letter-spacing:-.0
   .parcours ol{grid-template-columns:1fr}.parcours li::before{left:16px;right:auto;top:0;bottom:0;width:2px;height:auto}.parcours li:last-child::before{width:2px;bottom:50%}
   .parcours a{display:flex;align-items:center;gap:14px;padding:6px 0}.rang{margin:0;flex:none}.tuile{min-height:72px}.icone{width:40px;height:40px}.essai text{font-size:21px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Résultats de la recherche */
+.bilan,.raccourcis{margin:10px 0 0;color:var(--doux);font-size:16px}
+.trouve{padding-top:30px}
+.trouve h2{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.01em;font-weight:800}
+.trouve h2 a{text-decoration:none}.trouve h2 a:hover{text-decoration:underline}
+.trouve .doc-info{margin:2px 0 8px}
+.passages{list-style:none;margin:0;padding:0}
+.passages li{border-top:1px solid var(--trait)}
+.passages a{display:block;padding:11px 12px;margin:0 -12px;text-decoration:none;overflow-wrap:anywhere}
+.passages a:hover{background:var(--resultat);color:var(--encre)}
+.passage-titre{display:block;font-weight:600}
+.passage-texte{display:block;font-size:16px;color:var(--doux)}
+.plus{margin-top:10px;min-height:44px;padding:0 18px;font:inherit;font-size:16px;font-weight:600;color:var(--encre);background:none;border:1px solid var(--trait);border-radius:22px;cursor:pointer}
+.plus:hover{border-color:var(--encre)}

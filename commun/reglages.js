@@ -91,6 +91,31 @@ window.SITE = {
       nom: "Moteur synchrone autopiloté", texte: "Règle directement les deux courants utiles, i<sub>d</sub> et i<sub>q</sub>, et regarde le couple, la tension et la limite de vitesse." }
   ],
 
+  // Recherche : mots équivalents. Chercher l'un trouve aussi les autres. Pour en ajouter : une ligne par notion.
+  synonymes: [
+    ["MLI", "PWM", "modulation de largeur d'impulsion"],
+    ["MCC", "machine à courant continu", "moteur à courant continu"],
+    ["MAS", "machine asynchrone", "moteur asynchrone"],
+    ["MSAP", "PMSM", "machine synchrone à aimants permanents", "synchrone à aimants"],
+    ["AOP", "ALI", "ampli op", "amplificateur opérationnel", "amplificateur linéaire intégré"],
+    ["THD", "taux de distorsion harmonique", "distorsion harmonique"],
+    ["hacheur série", "buck", "hacheur abaisseur", "abaisseur"],
+    ["hacheur parallèle", "boost", "hacheur élévateur", "élévateur"],
+    ["fém", "f.é.m.", "force électromotrice"],
+    ["PV", "photovoltaïque", "panneau solaire"],
+    ["FOC", "commande vectorielle"],
+    ["DDR", "différentiel", "disjoncteur différentiel"],
+    ["CEM", "compatibilité électromagnétique"],
+    ["RDM", "résistance des matériaux"],
+    ["SOC", "état de charge"],
+    ["SOH", "état de santé"],
+    ["ESR", "résistance série équivalente"],
+    ["BESS", "stockage par batteries"],
+    ["cos phi", "cos φ", "facteur de puissance"],
+    ["AMDEC", "FMEA"],
+    ["Clarke", "Concordia"]
+  ],
+
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).
   // [ancien, nouveau] : l'ancien n'est caché que si le nouveau est bien en ligne.
   masquer: [
