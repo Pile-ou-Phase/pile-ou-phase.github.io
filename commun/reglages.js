@@ -16,13 +16,15 @@ window.SITE = {
       ["Mathématiques", "maths"],
       ["Électronique analogique et signaux", "ampli"],
       ["Instrumentation physique", "cadran"],
-      ["Informatique et programmation", "code"]
+      ["Informatique et programmation", "code"],
+      ["Simulation", "maillage"]
     ]},
     { groupe: "Électrotechnique et commande", liste: [
       ["Machines électriques", "machine"],
       ["Électronique de puissance", "thyristor"],
       ["Dimensionnement motorisation", "moteur"],
       ["Automatique et régulation", "boucle"],
+      ["Automatismes industriels", "automate"],
       ["CEM", "cem"]
     ]},
     { groupe: "Énergie et réseaux", liste: [
@@ -130,7 +132,11 @@ window.SITE = {
     ["BESS", "stockage par batteries"],
     ["cos phi", "cos φ", "facteur de puissance"],
     ["AMDEC", "FMEA"],
-    ["Clarke", "Concordia"]
+    ["Clarke", "Concordia"],
+    ["API", "PLC", "automate programmable"],
+    ["éléments finis", "FEM", "MEF"],
+    ["Grafcet", "SFC"],
+    ["ladder", "langage à contacts"]
   ],
 
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).
