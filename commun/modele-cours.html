@@ -18,7 +18,9 @@
   - Couleurs des grandeurs, dans les formules :
       \tension{U_1}  bleu     \courant{I}  rouge     \chute{R I}  orange (chute de tension)
     et dans les schémas SVG : class="tension", class="courant", class="chute"
-  - Poser les hypothèses, puis les données et les inconnues, démontrer, encadrer le résultat avec son unité.
+  - Poser les hypothèses, puis les données et les inconnues, démontrer, encadrer le résultat.
+  - À côté de CHAQUE formule encadrée, une accolade dit ce que vaut chaque lettre, avec son unité (voir « Résultat » plus bas).
+  - Démonstration : <div class="montrer"> pour l'énoncé, <div class="demo"> pour la preuve, puis la formule encadrée.
   - Juste le cours : pas d'exemples ni d'exercices, pas de redites, aucun nom de personne.
 -->
 <html lang="fr">
@@ -62,13 +64,14 @@
 </div>
 
 <h2>Démonstration</h2>
-<ol class="etapes">
-  <li>[Première étape, la loi utilisée] : $$\tension{E} = \chute{R\,\courant{I}}$$</li>
-  <li>[Deuxième étape] : $$\courant{I} = \frac{\tension{E}}{R}$$</li>
-</ol>
+<div class="montrer"><p><b>À montrer.</b> [Ce que l'on veut établir, en une phrase.]</p></div>
+<div class="demo"><p><i>Démonstration.</i> [La loi utilisée] :</p>
+$$\tension{E} = \chute{R\,\courant{I}}$$
+<p>[Ce que l'on remplace ou isole] :</p></div>
 
 <h2>Résultat</h2>
-<div class="resultat">$$[\text{FORMULE FINALE}]$$</div>
+<div class="formule"><div class="resultat">$$[\text{FORMULE FINALE}]$$</div>
+<ul class="ou"><li>$\courant{I}$ : [courant (A)]</li><li>$\tension{E}$ : [tension d'entrée (V)]</li><li>$R$ : [résistance (Ω)]</li></ul></div>
 <div class="attention"><b>Erreur classique.</b> [Le piège à éviter.]</div>
 <div class="retenir"><b>À retenir.</b> [L'idée en une phrase.]</div>
 

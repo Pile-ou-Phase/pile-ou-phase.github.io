@@ -81,8 +81,22 @@ main .katex{font-size:1.1em}
 .accolades{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px 12px;align-items:center}
 .accolades dt{font-weight:600}
 .accolades dd{margin:0;position:relative;padding:2px 0 2px 28px}
-.accolades dd::before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--encre);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 100' preserveAspectRatio='none'%3E%3Cpath d='M13 1C4 1 8 18 7 38C6.5 47 5 50 1 50C5 50 6.5 53 7 62C8 82 4 99 13 99' fill='none' stroke='%231b2350' stroke-width='1.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 100' preserveAspectRatio='none'%3E%3Cpath d='M13 1C4 1 8 18 7 38C6.5 47 5 50 1 50C5 50 6.5 53 7 62C8 82 4 99 13 99' fill='none' stroke='%231b2350' stroke-width='1.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.accolades dd::before,.ou::before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--encre);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 100' preserveAspectRatio='none'%3E%3Cpath d='M13 1C4 1 8 18 7 38C6.5 47 5 50 1 50C5 50 6.5 53 7 62C8 82 4 99 13 99' fill='none' stroke='%231b2350' stroke-width='1.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 100' preserveAspectRatio='none'%3E%3Cpath d='M13 1C4 1 8 18 7 38C6.5 47 5 50 1 50C5 50 6.5 53 7 62C8 82 4 99 13 99' fill='none' stroke='%231b2350' stroke-width='1.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
 .accolades dd>*{display:block;margin:3px 0}
+
+/* Formule encadrée et, à côté, l'accolade qui dit ce que vaut chaque lettre.
+   <div class="formule"><div class="resultat">$$…$$</div><ul class="ou"><li>$x$ : sens (unité)</li></ul></div>
+   L'accolade passe sous la formule quand la place manque. */
+.formule{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin:18px 0}
+.formule>.resultat{flex:1 1 auto;min-width:0;max-width:100%;margin:0}
+.ou{flex:1 1 15em;min-width:0;list-style:none;position:relative;margin:0;padding:3px 0 3px 26px;font-size:16.5px;line-height:1.45}
+.ou>li{margin:4px 0}
+
+/* Démonstration : énoncé à montrer en couleur, puis la preuve ; le résultat encadré vient juste après */
+.montrer,.demo{margin:20px 0;max-width:46em}
+.montrer{color:var(--tension)}
+.montrer p,.demo p{margin:8px 0}
+.demo+.resultat,.demo+.formule{margin-top:10px}
 
 /* Étapes numérotées */
 .etapes{list-style:none;counter-reset:e;margin:16px 0;padding:0;max-width:46em}
@@ -140,7 +154,7 @@ figure svg:not(.schema,.katex svg),#fig0{overflow:visible}figure svg:not(.schema
   .site-haut,.site-fil,.site-pied,.sommaire{display:none}
   .cadre{display:block;padding:0;max-width:none}
   h1{font-size:24pt}h2{font-size:16pt;margin-top:20pt}.chapeau{font-size:12.5pt}
-  h2,h3{break-after:avoid}figure,.resultat,.attention,.retenir,.etapes>li,tr{break-inside:avoid}
+  h2,h3,.montrer{break-after:avoid}figure,.resultat,.formule,.attention,.retenir,.etapes>li,tr{break-inside:avoid}
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .deux{gap:10mm;flex-wrap:nowrap}.deux>*{flex-basis:0}
   .accolades{gap:14px 8px}.accolades dd{padding-left:20px}
