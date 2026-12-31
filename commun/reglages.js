@@ -25,6 +25,8 @@ window.SITE = {
       ["Dimensionnement motorisation", "moteur"],
       ["Automatique et régulation", "boucle"],
       ["Automatismes industriels", "automate"],
+      ["Électronique embarquée", "puce"],
+      ["Mobilité électrique", "train"],
       ["CEM", "cem"]
     ]},
     { groupe: "Énergie et réseaux", liste: [
@@ -136,7 +138,10 @@ window.SITE = {
     ["API", "PLC", "automate programmable"],
     ["éléments finis", "FEM", "MEF"],
     ["Grafcet", "SFC"],
-    ["ladder", "langage à contacts"]
+    ["ladder", "langage à contacts"],
+    ["RTOS", "noyau temps réel"],
+    ["PCB", "circuit imprimé"],
+    ["véhicule électrique", "voiture électrique", "BEV"]
   ],
 
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).
