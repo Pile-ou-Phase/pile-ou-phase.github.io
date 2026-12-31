@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!--
-  MODÈLE DE FICHE
+  MODÈLE DE COURS
 
   Mode d'emploi
-  1. Duplique ce fichier et renomme-le, par exemple : Fiche - Hacheur série.html
+  1. Duplique ce fichier et renomme-le, par exemple : Cours - Hacheur serie.html
   2. Remplace tout ce qui est entre [CROCHETS].
   3. Supprime les blocs dont tu n'as pas besoin.
   4. Dépose le fichier directement dans le dossier de sa matière.
 
   Avec Claude : joins ce fichier et ton cours, puis écris
-  « Fais-moi une fiche sur [sujet] avec ce modèle. »
+  « Fais-moi un cours sur [sujet] avec ce modèle. »
 
   Règles à respecter (pour Claude aussi)
   - Garder les lignes <link> et <script> telles quelles. Ne pas ajouter d'autre style.
@@ -19,19 +19,20 @@
       \tension{U_1}  bleu     \courant{I}  rouge     \chute{R I}  orange (chute de tension)
     et dans les schémas SVG : class="tension", class="courant", class="chute"
   - Poser les hypothèses, puis les données et les inconnues, démontrer, encadrer le résultat avec son unité.
+  - Juste le cours : pas d'exemples ni d'exercices, pas de redites, aucun nom de personne.
 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[TITRE DE LA FICHE]</title>
+<title>[TITRE DU COURS]</title>
 <link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
 <script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
 </head>
 <body>
 <main>
 
-<h1>[TITRE DE LA FICHE]</h1>
+<h1>[TITRE DU COURS]</h1>
 <p class="chapeau">[À quoi ça sert, en une ou deux phrases.]</p>
 
 <h2>Hypothèses</h2>
@@ -70,13 +71,6 @@
 <div class="resultat">$$[\text{FORMULE FINALE}]$$</div>
 <div class="attention"><b>Erreur classique.</b> [Le piège à éviter.]</div>
 <div class="retenir"><b>À retenir.</b> [L'idée en une phrase.]</div>
-
-<h2>À refaire seul</h2>
-<p>[Énoncé avec des valeurs numériques.]</p>
-<details>
-  <summary>Voir la correction</summary>
-  <p>[Calcul détaillé et résultat avec son unité.]</p>
-</details>
 
 </main>
 </body>

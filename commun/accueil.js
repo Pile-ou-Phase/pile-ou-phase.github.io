@@ -102,13 +102,13 @@ function trouverMatiere(dossier) {
   }
   return m;
 }
-// Type lu au début du nom du fichier : « TP - Fourier.pdf », « TD3 séries.pdf », « Cours_chap1.pdf »
+// Type lu au début du nom du fichier : « Cours - Fourier.pdf », « Cours_chap1.pdf », « Datasheet - IRF540.pdf »
 const mots = types.flatMap(t => t.noms.map(mot => ({ t, mot }))).sort((a, b) => b.mot.length - a.mot.length);
 function typeDuNom(nom) {
   const n = net(nom.replace(/\.[^.]+$/, ""));
   return mots.find(({ mot }) => n === mot || (n.startsWith(mot) && /[^a-z]/.test(n[mot.length])));
 }
-// Titre sans le type : « TP - Fourier.pdf » devient « Fourier »
+// Titre sans le type : « Cours - Fourier.pdf » devient « Fourier »
 function titreDuNom(nom) {
   const m = nom.normalize("NFC").match(/^(.+?)(?:\s+[-–—]\s*|\s*[_:]\s*)(.+\.[^.]+)$/);
   return joli(m && types.some(t => t.noms.includes(net(m[1]))) ? m[2] : nom);
@@ -196,7 +196,9 @@ function dessin(o) {
 const grilleOutils = liste => el("div", { class: "outils" }, ...liste.map(o => el("a", { class: "outil-carte" + (o.vedette ? " vedette" : ""), href: "outils/" + o.fichier }, dessin(o), el("span", { class: "outil-nom" }, o.nom), el("span", { class: "outil-texte" }, o.texte))));
 function vueAccueil() {
   const f = document.createDocumentFragment();
-  const lu = garde.lire("reprendre"), reprendre = lu && lu.titre && /^\/(?!\/)/.test(lu.lien || "") ? lu : null;
+  const lu = garde.lire("reprendre"), cle = l => { try { return decodeURIComponent(new URL(l, location.href).pathname).normalize("NFC"); } catch { return ""; } };
+  // Un cours retiré du site depuis la dernière visite n'est plus proposé
+  const reprendre = lu && lu.titre && /^\/(?!\/)/.test(lu.lien || "") && (etat !== "pret" || !docs.length || docs.some(d => d.source && cle(d.source) === cle(lu.lien))) ? lu : null;
   f.append(el("section", { class: "intro" }, el("div", { class: "large intro-ligne" },
     el("div", { class: "intro-texte" }, el("h1", {}, SITE.titreAccueil),
       el("p", { class: "chapeau" }, SITE.texteAccueil),
@@ -264,7 +266,7 @@ function afficher(haut) {
   arg = arg || "";
   const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "outils" ? vueOutils() : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
   $("vue").replaceChildren(c);
-  $("types").replaceChildren(el("a", { href: "#/outils", "aria-current": vue === "outils" ? "page" : null }, "Outils interactifs"), ...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
+  $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)), el("a", { href: "#/outils", "aria-current": vue === "outils" ? "page" : null }, "Outils"));
   const h = $("vue").querySelector("h1").textContent;
   document.title = vue && vue !== "matieres" ? h + ", " + NOM : NOM + ", " + SITE.sousTitre;
   if (vue !== "recherche") $("q").value = "";

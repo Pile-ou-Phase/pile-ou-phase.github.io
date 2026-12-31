@@ -43,15 +43,11 @@ window.SITE = {
     ]}
   ],
 
-  // Le type se lit au début du nom du fichier : « TP - Fourier.pdf », « Cours - Intégrales.pdf ».
+  // Le type se lit au début du nom du fichier : « Cours - Intégrales.pdf », « Datasheet - IRF540.pdf ».
   // Entre crochets : les autres mots acceptés. Sans type reconnu, le document va dans « Autres documents ».
   types: [
-    ["Fiches de révision", ["fiche", "fiches", "recap", "recaps", "fiche de revision", "fiches de revisions", "resume", "formulaire"]],
     ["Cours", ["cours", "poly", "polys"]],
-    ["Exercices et annales", ["exercices", "exercice", "td", "annales", "annale", "examens", "examen", "partiel", "corrige"]],
-    ["TP", ["tp", "tps", "travaux pratiques"]],
-    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]],
-    ["Projets et exposés", ["projet", "projets", "expose", "exposes", "livrables", "livrable", "rapport"]]
+    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]]
   ],
 
   // Parcours conseillé, sur l'accueil
