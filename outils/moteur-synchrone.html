@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteur synchrone : du réseau à l’autopilotage</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Moteur synchrone : du réseau à l’autopilotage</h1>
+<p class="chapeau">Sur le réseau, l’angle interne fixe le couple et peut décrocher. Avec un onduleur, on règle directement les deux courants utiles, i<sub>d</sub> et i<sub>q</sub>.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Sur le réseau : convention récepteur, résistance négligée, grandeurs réduites.</p>$$\left\{\begin{aligned}\tension{\underline V}&=\underline E+\chute{jX\,\courant{\underline I}}\\P&=\frac{E\,V}{X}\sin\delta\end{aligned}\right.$$</div>
+<div><p>Autopiloté : $p=4$, flux des aimants $\psi=0{,}1$ Wb, $L_d=1$ mH, résistance négligée, tension limitée à 230 V crête.</p>$$\Gamma=\frac32\,p\,\bigl(\psi\,\courant{i_q}+(L_d-L_q)\,\courant{i_d}\,\courant{i_q}\bigr)$$
+<p>Le détail est dans les <a href="../#/matiere/machines-electriques">cours de machines électriques</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, borne } = Outil, PI = Math.PI, P4 = 4, psi = .1, Im = 100, Vm = 230;
+const B = Banc({
+  reglages: [
+    { id: "vue", nom: "Alimentation", val: "res", choix: [["res", "Réseau"], ["auto", "Onduleur autopiloté"]] },
+    { id: "E", nom: "Excitation E / V", min: .3, max: 2, pas: .01, val: 1.2, dec: 2 },
+    { id: "P", nom: "Puissance demandée P / S<sub>n</sub>", min: 0, max: 1.6, pas: .01, val: .7, dec: 2 },
+    { id: "X", nom: "Réactance X / Z<sub>n</sub>", min: .4, max: 1.6, pas: .05, val: 1, dec: 2 },
+    { id: "id", nom: "Courant i<sub>d</sub>", min: -100, max: 0, pas: 1, val: 0, unite: "A" },
+    { id: "iq", nom: "Courant i<sub>q</sub>", min: -100, max: 100, pas: 1, val: 60, unite: "A" },
+    { id: "n", nom: "Vitesse", min: 0, max: 9000, pas: 100, val: 3000, unite: "tr/min" },
+    { id: "s", nom: "Saillance L<sub>q</sub> / L<sub>d</sub>", min: 1, max: 3, pas: .1, val: 1, dec: 1 }
+  ], maj
+});
+const dit = B.ajouter(B.dit()), plan = graphe({ titre: "", carre: true, hmax: 430, fixe: true }), g1 = graphe({ titre: "", h: 220, fixe: true, nx: " " }), g2 = graphe({ titre: "", h: 200, fixe: true, nx: " " });
+const col = document.createElement("div"); col.style.cssText = "display:grid;gap:22px;min-width:0"; col.append(g1.el, g2.el); B.cote2(plan, col);
+const mes = B.ajouter(B.mesures([["a", ""], ["b", ""], ["c", ""], ["d", ""], ["e", ""]]));
+const rad = PI / 180, dire = l => l.forEach(([k, n, v]) => { mes.nom(k, n); mes.maj({ [k]: v }); }), ligne = (n, f) => Array.from({ length: n + 1 }, (_, k) => f(k / n));
+const auto = B.bouton("Trouver i d pour cette vitesse", () => { const p = B.p, we = p.n * PI / 30 * P4; for (let d = 0; d >= -100; d--) if (tension(p, d, p.iq, we) <= Vm && Math.hypot(d, p.iq) <= Im) return B.regler("id", d); let q = Math.abs(p.iq); for (; q >= 0; q--) for (let d = 0; d >= -100; d--) if (tension(p, d, q, we) <= Vm && Math.hypot(d, q) <= Im) { B.regler("id", d); return B.regler("iq", q * Math.sign(p.iq || 1)); } });
+auto.innerHTML = "Trouver i<sub>d</sub> pour cette vitesse";
+const Ld = 1e-3, tension = (p, d, q, we) => we * Math.hypot(Ld * p.s * q, Ld * d + psi), couple = (p, d, q) => 1.5 * P4 * (psi * q + Ld * (1 - p.s) * d * q);
+function maj(p) {
+  const res = p.vue === "res"; ["E", "P", "X"].forEach(k => B.montrer(k, res)); ["id", "iq", "n", "s"].forEach(k => B.montrer(k, !res)); auto.hidden = res;
+  if (res) {
+    const Pm = p.E / p.X, ok = p.P <= Pm, d = ok ? Math.asin(p.P / Pm) : PI / 2, ex = p.E * Math.cos(d), ey = -p.E * Math.sin(d), ix = p.E * Math.sin(d) / p.X, iy = -(1 - p.E * Math.cos(d)) / p.X, I = Math.hypot(ix, iy), ph = Math.atan2(-iy, ix);
+    plan.titre("Diagramme de Fresnel (valeurs réduites)");
+    plan.maj({ x: [-.5, 2.3], y: [-2.1, .9], courbes: [], vecteurs: [{ x: 1, y: 0, c: "tension", nom: "V", l: 4 }, { x: ex, y: ey, c: "encre", nom: "E", l: 4 }, { x0: ex, y0: ey, x: 1, y: 0, c: "chute", l: 3 }, { x: ix, y: iy, c: "courant", nom: "I", l: 4, mi: iy > 0 ? -1 : 1 }] });
+    const D = ligne(90, k => 180 * k); g1.titre("Puissance selon l’angle interne δ"); g1.maj({ x: [0, 180], y: [0, Math.max(2, Pm * 1.1)], gx: [0, 45, 90, 135, 180].map(x => [x, x + "°"]), courbes: [{ x: D, y: D.map(x => Pm * Math.sin(x * rad)), c: "puissance" }], points: ok ? [{ x: d / rad, y: p.P, c: "courant", nom: "δ = " + nombre(d / rad, 0) + "°" }] : [], droites: [{ y: p.P, c: "chute", nom: "demande" }, { x: 90, c: "doux" }] });
+    const Es = ligne(170, k => .3 + 1.7 * k), V = Es.map(e => { const m = e / p.X; if (p.P > m) return NaN; const c = Math.cos(Math.asin(p.P / m)); return Math.hypot(p.P, (1 - e * c) / p.X); });
+    g2.titre("Courbe en V : courant selon l’excitation E / V"); g2.maj({ x: [.3, 2], y: [0, 2.5], courbes: [{ x: Es, y: V, c: "courant" }], points: ok ? [{ x: p.E, y: I, c: "courant" }] : [] });
+    dire([["a", "Angle interne δ", ok ? nombre(d / rad, 0) + "°" : "–"], ["b", "Courant I / I<sub>n</sub>", ok ? nombre(I, 2) : "–"], ["c", "Facteur de puissance", ok && I > .005 ? nombre(Math.cos(ph), 2) : "–"], ["d", "Réactif absorbé Q / S<sub>n</sub>", ok ? nombre(-iy, 2) : "–"], ["e", "Puissance maximale", nombre(Pm, 2)]]);
+    if (!ok) dit.maj("<b>Décrochage</b> : la puissance demandée dépasse EV/X, le rotor ne suit plus le champ. Augmente l’excitation ou réduis la charge.", 1);
+    else if (d > 60 * rad) dit.maj("L’angle interne approche de 90° : un petit à-coup de charge suffirait à décrocher.", 1);
+    else dit.maj(iy > .03 ? "Surexcité : le courant est en avance, le moteur <b>fournit</b> de la puissance réactive au réseau, comme un condensateur." : iy < -.03 ? "Sous-excité : le courant est en retard, le moteur <b>absorbe</b> de la puissance réactive." : "Au creux de la courbe en V : courant minimal et facteur de puissance proche de 1.");
+  } else {
+    const we = p.n * PI / 30 * P4, v = tension(p, p.id, p.iq, we), I = Math.hypot(p.id, p.iq), c = couple(p, p.id, p.iq), M = 120, a = ligne(120, k => 2 * PI * k), Vl = Vm / Math.max(we, 1) / Ld;
+    const hy = ligne(120, k => -M + (M + 20) * k), courbes = [{ x: a.map(x => Im * Math.cos(x)), y: a.map(x => Im * Math.sin(x)), c: "courant", nom: "courant maximal", tirets: 1, fin: 1 }, { x: hy, y: hy.map(d => c / (1.5 * P4 * (psi + Ld * (1 - p.s) * d))), c: "puissance", nom: "même couple", fin: 1 }];
+    if (we > 1) courbes.push({ x: a.map(x => -psi / Ld + Vl * Math.cos(x)), y: a.map(x => Vl / p.s * Math.sin(x)), c: "tension", nom: "tension maximale", fin: 1 });
+    plan.titre("Plan des courants d, q (en A)"); plan.maj({ x: [-M, M / 2], y: [-M, M], courbes, vecteurs: [{ x: p.id, y: p.iq, c: "courant", nom: "i", l: 4.5 }] });
+    const Ns = ligne(90, k => 9000 * k); g1.titre("Tension nécessaire selon la vitesse (crête, en V)"); g1.maj({ x: [0, 9000], y: [0, 500], courbes: [{ x: Ns, y: Ns.map(n => tension(p, p.id, p.iq, n * PI / 30 * P4)), c: "tension" }], droites: [{ y: Vm, c: "chute", nom: "limite de l’onduleur" }], points: [{ x: p.n, y: Math.min(v, 499), c: "courant" }] });
+    const be = ligne(90, k => 90 * k); g2.titre("Couple selon l’avance du courant, à longueur égale (N·m)"); const cb = be.map(b => couple(p, -I * Math.sin(b * rad), I * Math.cos(b * rad))), cm = Math.max(...cb, 1); g2.maj({ x: [0, 90], y: [0, cm * 1.25], gx: [0, 15, 30, 45, 60, 75, 90].map(x => [x, x + "°"]), courbes: [{ x: be, y: cb, c: "puissance" }], points: I ? [{ x: Math.atan2(-p.id, Math.abs(p.iq)) / rad, y: Math.abs(c), c: "courant" }] : [] });
+    dire([["a", "Couple", nombre(c, 1) + " N·m"], ["b", "Courant (crête)", nombre(I, 0) + " A"], ["c", "Tension (crête)", nombre(v, 0) + " V"], ["d", "Fréquence", nombre(we / 2 / PI, 0) + " Hz"], ["e", "Puissance mécanique", nombre(c * p.n * PI / 30 / 1000, 1) + " kW"]]);
+    const im = be[cb.indexOf(Math.max(...cb))];
+    if (I > Im + .5) dit.maj("Le courant dépasse la limite de 100 A : réduis i<sub>d</sub> ou i<sub>q</sub>.", 1);
+    else if (v > Vm + .5) dit.maj("L’onduleur n’a pas assez de tension : à cette vitesse, la force électromotrice est trop forte. Un courant i<sub>d</sub> négatif affaiblit le flux, c’est le <b>défluxage</b>.", 1);
+    else dit.maj(p.s > 1 && p.iq ? `Rotor saillant : le couple de réluctance s’ajoute. À courant égal, le meilleur couple est obtenu avec une avance de ${nombre(im, 0)}°.` : p.id < 0 ? "Le courant i<sub>d</sub> ne produit pas de couple ici : il sert seulement à réduire la tension nécessaire pour tourner vite." : "Rotor lisse : avec i<sub>d</sub> = 0, tout le courant sert au couple, qui est proportionnel à i<sub>q</sub>, comme dans un moteur à courant continu.");
+  }
+}
+B.demarrer();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champ tournant</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Champ tournant</h1>
+<p class="chapeau">Trois bobines décalées de 120°, trois courants décalés d’un tiers de période : leurs champs s’additionnent en un champ d’amplitude constante qui tourne.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Champ sinusoïdal dans l’entrefer, une paire de pôles, animation ralentie. La flèche épaisse est la somme des trois flèches de couleur :</p>$$\vec B=\vec B_a+\vec B_b+\vec B_c,\qquad \lVert\vec B\rVert=\frac32B_{max}$$</div>
+<div><p>Avec une paire de pôles, le champ fait un tour par période des courants. Pour voir le champ, le bobinage et le rotor avec 1 à 4 paires de pôles, ouvre <a href="moteurs-en-coupe.html">Moteurs en coupe</a>.</p>
+<p>Le détail est dans les <a href="../#/matiere/machines-electriques">cours de machines électriques</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, fleche } = Outil, PI = Math.PI;
+let t = 0;
+const B = Banc({
+  reglages: [
+    { id: "alim", nom: "Alimentation", val: "abc", choix: [["abc", "Triphasée"], ["acb", "Deux phases croisées"], ["mono", "Une seule phase"]] },
+    { id: "f", nom: "Fréquence des courants", min: 1, max: 100, pas: 1, val: 50, unite: "Hz" },
+    { id: "ac", nom: "Amplitude de la phase c", min: 0, max: 100, pas: 5, val: 100, unite: "%" }
+  ], maj, anime(p, dt) { t = (t + dt * p.f / 50 * 80) % 360; maj(p); }
+});
+const sch = B.schema("-180 -180 360 360", "Stator à trois bobines et champs des phases"), deg = [0, 90, 180, 270, 360].map(d => [d, d + "°"]);
+sch.svg.style.maxWidth = "420px";
+const gi = graphe({ titre: "Courants des trois phases", h: 220, nx: "ωt", gx: deg, dec: 2, lecture: x => { t = x; maj(B.p); } }), dit = B.dit();
+const mes = B.mesures([["b", "Amplitude du champ"], ["a", "Angle du champ"], ["n", "Vitesse du champ"]]);
+const col = document.createElement("div"); col.style.cssText = "display:grid;gap:22px;min-width:0"; col.append(gi.el, mes.el, dit.el); B.cote2(sch, col);
+const c = ["tension", "courant", "puissance"], Z = Array.from({ length: 121 }, (_, i) => i * 3), rad = PI / 180;
+const cour = (p, k, x) => { if (p.alim === "mono") return k ? 0 : Math.cos(x); const d = p.alim === "acb" ? -k : k; return (k === 2 ? p.ac / 100 : 1) * Math.cos(x - d * 2 * PI / 3); };
+const champ = (p, x) => [0, 1, 2].reduce((s, k) => { const i = cour(p, k, x), a = k * 2 * PI / 3; return [s[0] + i * Math.cos(a), s[1] + i * Math.sin(a)]; }, [0, 0]);
+let cle = "", lieu = "";
+function maj(p) {
+  B.montrer("ac", p.alim !== "mono");
+  const x = t * rad, F = champ(p, x), u = 72, k2 = p.alim + p.ac;
+  if (k2 !== cle) { cle = k2; lieu = Z.map((d, i) => { const h = champ(p, d * rad); return (i ? "L" : "M") + (h[0] * u).toFixed(1) + " " + (-h[1] * u).toFixed(1); }).join(""); gi.maj({ x: [0, 360], y: [-1.2, 1.2], courbes: [0, 1, 2].map(k => ({ x: Z, y: Z.map(d => cour(p, k, d * rad)), c: c[k], nom: "i<sub>" + "abc"[k] + "</sub>" })) }); }
+  let s = `<circle r="168"/><circle r="124" stroke-width="1.600"/>`;
+  for (let k = 0; k < 3; k++) {
+    const i = cour(p, k, x), a = k * 2 * PI / 3;
+    for (const e of [1, -1]) { const b = a + e * PI / 2, X = 146 * Math.cos(b), Y = -146 * Math.sin(b), sort = i * e > 0, r = 15; // i > 0 : sort du plan côté +90°, entre côté −90°, donc champ vers l’axe de la bobine
+      s += `<g class="c-${c[k]}" opacity="${(.3 + .7 * Math.abs(i)).toFixed(2)}"><circle cx="${X}" cy="${Y}" r="${r}"/>${Math.abs(i) < .03 ? "" : sort ? `<circle class="f-${c[k]}" cx="${X}" cy="${Y}" r="4"/>` : `<path d="M${X - 8} ${Y - 8}l16 16M${X + 8} ${Y - 8}l-16 16"/>`}</g>`; }
+    s += `<path class="c-trait" stroke-width="1.500" d="M0 0L${118 * Math.cos(a)} ${-118 * Math.sin(a)}"/>` + fleche(0, 0, i * u * Math.cos(a), -i * u * Math.sin(a), c[k], "", 4);
+    s += `<text class="mot" x="${(146 * Math.cos(a)).toFixed(0)}" y="${(-146 * Math.sin(a) + 5).toFixed(0)}" text-anchor="middle">${"abc"[k]}</text>`;
+  }
+  s += `<path class="c-doux" stroke-width="1.500" stroke-dasharray="5 6" d="${lieu}"/>` + fleche(0, 0, F[0] * u, -F[1] * u, "encre", "", 6);
+  sch.dessin(s); gi.curseur(t);
+  const n = Math.hypot(...F), ns = 60 * p.f;
+  mes.maj({ b: nombre(n, 2) + " B<sub>max</sub>", a: nombre((Math.atan2(F[1], F[0]) / rad + 360) % 360, 0) + "°", n: p.alim === "mono" ? "–" : nombre(ns, 0) + " tr/min" });
+  dit.maj(p.alim === "mono" ? "Une seule phase : le champ change de longueur et de sens, mais il ne tourne pas. Il équivaut à deux champs opposés qui tournent en sens contraire." : p.ac < 100 ? "Phases déséquilibrées : la pointe du champ décrit une <b>ellipse</b>. Dans un moteur, le couple vibre." : p.alim === "acb" ? "Deux phases échangées : le champ tourne dans l’<b>autre sens</b>. C’est ainsi qu’on inverse un moteur triphasé." : "La pointe du champ décrit un <b>cercle</b> : son amplitude vaut toujours 1,5 fois celle d’une seule bobine.", p.alim !== "mono" && p.ac < 100);
+}
+B.demarrer();
+</script>
+</body>
+</html>

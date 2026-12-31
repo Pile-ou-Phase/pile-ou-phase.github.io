@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redresseurs à diodes et à thyristors</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Redresseurs à diodes et à thyristors</h1>
+<p class="chapeau">Choisis un montage, retarde l’amorçage et promène le curseur sur les courbes : les composants qui conduisent s’allument sur le schéma.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Composants parfaits, réseau de 230 V entre phase et neutre, commutations instantanées. Le courant lissé vaut 10 A, la résistance 20 Ω. Avec un courant lissé et $\hat V=230\sqrt2$ V :</p></div>
+<div><p>$$\begin{aligned}\text{pont monophasé : }&\overline{\tension{u_c}}=\frac{2\hat V}{\pi}\cos\alpha\\ \text{P3 : }&\overline{\tension{u_c}}=\frac{3\sqrt3\,\hat V}{2\pi}\cos\alpha\\ \text{PD3 : }&\overline{\tension{u_c}}=\frac{3\sqrt3\,\hat V}{\pi}\cos\alpha\end{aligned}$$</p>
+<p>Le détail est dans les <a href="../#/matiere/electronique-de-puissance">cours d’électronique de puissance</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, symbole, nombre, harmoniques, moyenne, efficace } = Outil, PI = Math.PI, V = 230, R = 20, IC = 10, N = 1440;
+const B = Banc({
+  reglages: [
+    { id: "pont", nom: "Montage", val: "PD3", choix: [["PD2", "Pont monophasé"], ["P3", "Triphasé simple (P3)"], ["PD3", "Pont triphasé (PD3)"]] },
+    { id: "comp", nom: "Composants", val: "Th", choix: [["D", "Diodes"], ["Th", "Thyristors"]] },
+    { id: "charge", nom: "Charge", val: "L", choix: [["L", "Courant lissé"], ["R", "Résistance"]] },
+    { id: "alpha", nom: "Angle de retard α", min: 0, max: 150, pas: 1, val: 30, unite: "°" }
+  ],
+  maj
+});
+const sch = B.ajouter(B.schema("0 0 560 300", "Schéma du redresseur")), dit = B.dit();
+const mes = B.mesures([["u", "Tension moyenne"], ["ond", "Ondulation crête à crête"], ["i", "Courant de phase efficace"], ["thd", "Distorsion du courant"], ["fp", "Facteur de puissance"]]);
+B.ajouter(dit);
+const deg = [0, 60, 120, 180, 240, 300, 360].map(d => [d, d + "°"]);
+let conduite = () => [], x0 = 75;
+const lire = x => { x0 = x; for (const g of [gu, gi]) g.curseur(x); sch.allume(conduite(x)); };
+const gu = B.ajouter(graphe({ titre: "Tension redressée", h: 260, ny: "V", gx: deg, dec: 0, unite: "V", curseur: x0, lecture: lire }));
+const gi = graphe({ titre: "Courant dans la phase 1", h: 190, ny: "A", gx: deg, unite: "A", curseur: x0, lecture: lire });
+const gs = graphe({ titre: "Spectre de ce courant, en % du fondamental", h: 190, ny: "%", nx: "rang", fixe: true });
+B.cote2(gi, gs); B.ajouter(mes);
+function schema(p) {
+  const t = p.comp, D = t === "D" ? "D" : "T", col = x => `<path d="M${x} 95V205"/>`, pt = (x, y) => `<circle class="f-encre" cx="${x}" cy="${y}" r="3.500"/>`;
+  const comp = (k, x, y, n) => symbole(t, x, y, -90, `${D}<tspan font-size="14" dy="4">${n}</tspan>`, { id: "k_" + k, dx: 33, dy: 7 });
+  let s = "", droite = p.pont === "P3" ? 290 : p.pont === "PD2" ? 290 : 350;
+  if (p.pont === "PD2") s = symbole("V", 80, 150, -90, "v", { dx: -30, dy: 6, c: "f-tension" }) + `<path d="M80 120V110H190M80 180V190H290M190 35H290M190 265H290"/>` + col(190) + col(290) + pt(190, 110) + pt(290, 190) + comp("1", 190, 65, "1") + comp("2", 290, 65, "2") + comp("1b", 190, 235, "3") + comp("2b", 290, 235, "4");
+  else if (p.pont === "P3") s = [80, 150, 220].map((y, i) => symbole("V", 90, y, 0, `v<tspan font-size="14" dy="4">${i + 1}</tspan>`, { dy: -22, c: "f-tension" }) + `<path d="M120 ${y}H200"/>` + symbole(t, 230, y, 0, `${D}<tspan font-size="14" dy="4">${i + 1}</tspan>`, { id: "k_" + (i + 1), dy: -17 }) + `<path d="M260 ${y}H290"/>`).join("") + `<path d="M60 80V265H350M290 220V35"/>` + pt(60, 150) + pt(60, 220) + pt(290, 80) + pt(290, 150);
+  else s = [110, 150, 190].map((y, i) => symbole("V", 90, y, 0, i ? "" : `v<tspan font-size="14" dy="4">1</tspan>`, { dy: -23, c: "f-tension" }) + `<path d="M120 ${y}H${190 + 80 * i}"/>` + pt(190 + 80 * i, y) + col(190 + 80 * i) + comp(i + 1, 190 + 80 * i, 65, i + 1) + comp(i + 1 + "b", 190 + 80 * i, 235, i + 4)).join("") + `<path d="M60 110V190M190 35H350M190 265H350"/>` + pt(60, 150);
+  s += `<path d="M${droite} 35H455V110M${droite} 265H455V190"/><rect x="430" y="110" width="50" height="80"/><text class="mot" x="455" y="155" text-anchor="middle">${p.charge === "R" ? "R" : "L, R"}</text><path class="c-tension" d="M508 186V114M503 124L508 113L513 124"/><text class="f-tension" x="518" y="156">u<tspan font-size="14" dy="4">c</tspan></text><path class="c-courant" d="M395 29L406 35L395 41"/><text class="f-courant" x="400" y="20" text-anchor="middle">i<tspan font-size="14" dy="4">c</tspan></text>`;
+  sch.dessin(s);
+}
+let dernier = "";
+function maj(p) {
+  B.montrer("alpha", p.comp === "Th");
+  const cle = p.pont + p.comp + p.charge; if (cle !== dernier) { schema(p); dernier = cle; }
+  const a = p.comp === "Th" ? p.alpha * PI / 180 : 0, Vm = V * Math.SQRT2, v = (k, t) => Vm * Math.sin(t - k * 2 * PI / 3), mod = (x, n) => ((x % n) + n) % n;
+  const etat = t => {
+    if (p.pont === "PD2") { const k = mod(Math.floor((t - a) / PI + 1e-9), 2), u = k ? -v(0, t) : v(0, t); return { u, ia: k ? -1 : 1, k: k ? ["2", "1b"] : ["1", "2b"] }; }
+    const h = mod(Math.floor((t - PI / 6 - a) / (2 * PI / 3) + 1e-9), 3);
+    if (p.pont === "P3") return { u: v(h, t), ia: h === 0 ? 1 : 0, k: [String(h + 1)] };
+    const b = mod(Math.floor((t - 7 * PI / 6 - a) / (2 * PI / 3) + 1e-9), 3);
+    return { u: v(h, t) - v(b, t), ia: (h === 0) - (b === 0), k: [String(h + 1), b + 1 + "b"] };
+  };
+  const calc = t => { const e = etat(t); if (p.charge === "R") { if (e.u <= 0) return { u: 0, i: 0, k: [] }; return { u: e.u, i: e.ia * e.u / R, k: e.k }; } return { u: e.u, i: e.ia * IC, k: e.k }; };
+  const X = [], U = [], I = [], va = [];
+  for (let n = 0; n < N; n++) { const t = 2 * PI * (n + .5) / N, c = calc(t); X.push(360 * (n + .5) / N); U.push(c.u); I.push(c.i); va.push(v(0, t)); }
+  conduite = x => calc(x * PI / 180).k;
+  const Um = moyenne(U), Ie = efficace(I), h = harmoniques(I, 25), P = moyenne(I.map((i, n) => i * va[n])), haut = p.pont === "PD3" ? 600 : 360;
+  const trait = (f, c, nom) => ({ x: X, y: X.map(x => f(x * PI / 180)), c, nom, fin: 1, pale: .75, muet: 1 });
+  const refs = p.pont === "PD2" ? [trait(t => v(0, t), "doux", "v"), trait(t => -v(0, t), "doux")] : p.pont === "P3" ? [0, 1, 2].map(k => trait(t => v(k, t), "doux", k ? "" : "tensions simples")) : [0, 1, 2].flatMap(k => [1, 2].map(d => trait(t => v(k, t) - v((k + d) % 3, t), "doux", k + d === 1 ? "tensions composées" : "")));
+  gu.maj({ x: [0, 360], y: [-haut, haut], courbes: [...refs, { x: X, y: U, c: "tension", nom: "u<sub>c</sub>" }], droites: [{ y: Um, c: "courant", nom: "moyenne " + nombre(Um, 0) + " V" }] });
+  const im = p.charge === "R" ? Math.max(10, haut / R) : 15;
+  gi.maj({ x: [0, 360], y: [-im, im], courbes: [{ x: X, y: I, c: "courant", nom: "i<sub>1</sub>" }] });
+  const f1 = h[1] || 1;
+  gs.maj({ x: [0, 26], y: [0, 100], gx: [1, 5, 7, 11, 13, 17, 19, 23, 25].map(k => [k, k]), barres: h.slice(1).map((y, k) => ({ x: k + 1, y: Ie > .01 ? 100 * y / f1 : 0, c: "courant" })) });
+  const pic = Math.max(...U) - Math.min(...U), nul = Ie < .01;
+  mes.maj({ u: nombre(Um, 0) + " V", ond: nombre(pic, 0) + " V", i: nombre(Ie, 1) + " A", thd: nul ? "–" : nombre(100 * Math.sqrt(Math.max(0, Ie * Ie - f1 * f1 / 2)) / (f1 / Math.SQRT2), 0) + " %", fp: nul ? "–" : nombre(P / V / Ie, 2) });
+  const zero = p.charge === "R" && U.some(u => u === 0);
+  if (nul) dit.maj("Quand le thyristor reçoit son ordre, la tension est déjà négative : il ne s’amorce plus et la charge n’est plus alimentée.", 1);
+  else if (p.charge === "L" && Um < -1) dit.maj("Tension moyenne négative avec un courant positif : la puissance repart vers le réseau. C’est l’<b>onduleur assisté</b>, possible seulement si une source côté continu entretient le courant.");
+  else if (zero) dit.maj("Sur une résistance, le thyristor se bloque dès que la tension s’annule : la conduction est <b>discontinue</b> et u<sub>c</sub> reste à zéro entre deux amorçages.");
+  else if (p.charge === "L" && U.some(u => u < -1)) dit.maj("Le courant lissé empêche le blocage au passage par zéro : u<sub>c</sub> devient négative par moments et la moyenne suit <b>cos α</b>.");
+  else dit.maj(p.comp === "D" ? "Avec des diodes, c’est à chaque instant la tension la plus forte qui passe. Pas de réglage possible." : "Plus α augmente, plus l’amorçage est tardif : la tension moyenne baisse, et le courant de phase recule du même angle.");
+  sch.allume(conduite(x0));
+}
+B.demarrer();
+</script>
+</body>
+</html>

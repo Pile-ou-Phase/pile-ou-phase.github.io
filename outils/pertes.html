@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commutation, pertes et échauffement</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Commutation, pertes et échauffement</h1>
+<p class="chapeau">Un interrupteur réel chauffe pendant qu’il conduit et à chaque commutation. Règle le découpage et le dissipateur pour garder la puce sous sa température limite.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Charge inductive, air à 40 °C, limite de la puce à 150 °C. MOSFET : 50 mΩ. IGBT : 1 V et 20 mΩ, avec une queue de courant à l’ouverture. Valeurs typiques, sans recouvrement de la diode ni effet de la température.</p>$$\left\{\begin{aligned}P_{cond}&=\alpha\,\tension{V_{on}}\,\courant{I}\\P_{com}&\approx\tfrac12\,\tension{E}\,\courant{I}\,(t_{on}+t_{off})\,f\end{aligned}\right.$$</div>
+<div><p>Le flux de chaleur se traite comme un courant, l’écart de température comme une tension :</p>$$T_j=T_{air}+(R_{jc}+R_{cs}+R_{sa})\,(P_{cond}+P_{com})$$
+<p>Voir les cours d’<a href="../#/matiere/electronique-de-puissance">électronique de puissance</a> et de <a href="../#/matiere/thermique">thermique</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, symbole, nombre } = Outil, TA = 40;
+const B = Banc({
+  reglages: [
+    { id: "comp", nom: "Composant", val: "igbt", choix: [["mos", "MOSFET"], ["igbt", "IGBT"]] },
+    { id: "E", nom: "Tension commutée E", min: 50, max: 600, pas: 10, val: 400, unite: "V" },
+    { id: "I", nom: "Courant commuté I", min: 1, max: 50, pas: 1, val: 15, unite: "A" },
+    { id: "alpha", nom: "Rapport cyclique α", min: .05, max: .95, pas: .01, val: .5, dec: 2 },
+    { id: "f", nom: "Fréquence de découpage", min: 1, max: 200, pas: 1, val: 20, unite: "kHz" },
+    { id: "tc", nom: "Durée d’une commutation", min: 20, max: 500, pas: 10, val: 150, unite: "ns" },
+    { id: "rth", nom: "Dissipateur R<sub>th</sub>", min: .2, max: 10, pas: .1, val: 2, dec: 1, unite: "K/W" }
+  ], maj
+});
+const RJ = .6, RI = .3, sch = B.ajouter(B.schema("0 -8 620 150", "Chemin de la chaleur, de la puce à l’air")), dit = B.ajouter(B.dit());
+const g1 = graphe({ titre: "Fermeture puis ouverture (en % de E et de I)", h: 210, ny: "%", nx: "ns", unite: "%", dec: 0, lecture: x => g2.curseur(x) }), g2 = graphe({ titre: "Puissance instantanée dans le composant", h: 210, ny: "kW", nx: "ns", unite: "kW", dec: 1, lecture: x => g1.curseur(x) });
+B.cote2(g1, g2);
+const mes = B.ajouter(B.mesures([["pc", "Pertes par conduction"], ["ps", "Pertes par commutation"], ["pt", "Pertes totales"], ["tj", "Température de la puce"], ["fm", "Fréquence maximale"], ["ec", "Énergie par période"]]));
+const gf = B.ajouter(graphe({ titre: "Pertes selon la fréquence", h: 230, nx: "kHz", ny: "W", unite: "W" }));
+function maj(p) {
+  const mos = p.comp === "mos", von = mos ? .05 * p.I : 1 + .02 * p.I, t = p.tc * 1e-9, Tq = 3e-7, kq = mos ? 0 : .15; // queue de courant de l'IGBT : 15 % de I, constante 0,3 µs
+  const Ec = p.E * p.I * t + kq * p.E * p.I * Tq, Pc = p.alpha * von * p.I, pertes = f => Pc + Ec * f, P = pertes(p.f * 1e3), R = RJ + RI + p.rth, Tj = TA + R * P, Tmax = 150, fm = ((Tmax - TA) / R - Pc) / Ec;
+  // allure des deux commutations, zone de conduction raccourcie
+  const d = t, X = [0, .6 * d, 1.1 * d, 1.6 * d, 3 * d, 3.5 * d, 4 * d], V = [100, 100, 100, 100 * von / p.E, 100 * von / p.E, 100, 100], A = [0, 0, 100, 100, 100, 100, 100 * kq], q = Array.from({ length: 40 }, (_, k) => 4 * d + (k + 1) * (mos ? d / 40 : 3 * Tq / 40));
+  for (const x of q) { X.push(x); V.push(100); A.push(mos ? 0 : 100 * kq * Math.exp(-(x - 4 * d) / Tq)); }
+  const interp = (Y, x) => { let i = 0; while (i < X.length - 2 && X[i + 1] <= x) i++; return Y[i] + (Y[i + 1] - Y[i]) * Math.min(1, (x - X[i]) / (X[i + 1] - X[i])); }, fin = X[X.length - 1], Z = Array.from({ length: 500 }, (_, k) => k * fin / 499), ns = Z.map(z => z * 1e9), W = Z.map(z => interp(V, z) * interp(A, z) * p.E * p.I / 1e7);
+  const x = [0, fin * 1e9];
+  g1.maj({ x, y: [0, 115], courbes: [{ x: ns, y: Z.map(z => interp(V, z)), c: "tension", nom: "tension" }, { x: ns, y: Z.map(z => interp(A, z)), c: "courant", nom: "courant" }] });
+  g2.maj({ x, y: [0, p.E * p.I / 1000 * 1.15], courbes: [{ x: ns, y: W, c: "puissance", nom: "p = v i", aire: 1 }] });
+  const F = [0, 50, 100, 150, 200], hm = Math.max(20, Math.min(pertes(2e5), Math.max(P * 2, 1.4 * (Tmax - TA) / R)));
+  gf.maj({ x: [0, 200], y: [0, hm], courbes: [{ x: F, y: F.map(() => Pc), c: "chute", nom: "conduction", tirets: 1 }, { x: F, y: F.map(f => pertes(f * 1e3)), c: "puissance", nom: "total" }], points: [{ x: p.f, y: Math.min(P, hm), c: "courant" }], droites: [{ y: (Tmax - TA) / R, c: "courant", nom: "maximum que le dissipateur évacue" }] });
+  const n = T => nombre(T, 0) + " °C", T1 = Tj - RJ * P, T2 = T1 - RI * P;
+  sch.dessin(["puce", "boîtier", "dissipateur", "air"].map((m, i) => { const x = 50 + 170 * i; return (i < 3 ? `<path d="M${x} 70H${x + 170}"/><rect class="f-fond" x="${x + 58}" y="58" width="54" height="24" style="stroke:var(--encre)"/><text x="${x + 85}" y="48" text-anchor="middle">R<tspan font-size="13" dy="4">${["jc", "cs", "sa"][i]}</tspan></text><text class="mot" x="${x + 85}" y="106" text-anchor="middle" font-size="14">${nombre([RJ, RI, p.rth][i], 1)}</text>` : "") + `<circle class="f-encre" cx="${x}" cy="70" r="5"/><text class="mot" x="${x}" y="${i ? 106 : 106}" text-anchor="middle">${m}</text><text class="mot ${i || Tj <= 150 ? "" : "f-courant"}" x="${x}" y="130" text-anchor="middle">${n([Tj, T1, T2, TA][i])}</text>`; }).join("") + `<path class="c-puissance" d="M22 6H118M108 0L119 6L108 12"/><text class="mot f-puissance" x="130" y="12">chaleur : ${nombre(P, 0)} W</text>`);
+  mes.maj({ pc: nombre(Pc, 1) + " W", ps: nombre(P - Pc, 1) + " W", pt: nombre(P, 1) + " W", tj: n(Tj), fm: fm > 0 ? (fm > 1e6 ? "> 1000 kHz" : nombre(fm / 1e3, 0) + " kHz") : "aucune", ec: nombre(Ec * 1e3, 2) + " mJ" });
+  if (Tj > Tmax) dit.maj(`La puce dépasse 150 °C : le composant serait détruit. ${P - Pc > Pc ? "Les commutations dominent, baisse la fréquence ou commute plus vite." : "La conduction domine, réduis le courant ou change de composant."} Un meilleur dissipateur aide aussi.`, 1);
+  else if (P - Pc > 2 * Pc) dit.maj("Les pertes par <b>commutation</b> dominent : elles montent en proportion de la fréquence, de la tension et du courant.");
+  else if (Pc > 2 * (P - Pc)) dit.maj(mos ? "Les pertes par <b>conduction</b> dominent : dans un MOSFET elles montent comme I²." : "Les pertes par <b>conduction</b> dominent : l’IGBT garde environ 1 V à ses bornes, même à faible courant.");
+  else dit.maj("Conduction et commutation pèsent presque autant : c’est souvent là que se trouve le bon compromis.");
+}
+B.demarrer();
+</script>
+</body>
+</html>

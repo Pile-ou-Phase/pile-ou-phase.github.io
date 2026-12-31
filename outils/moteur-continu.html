@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteur à courant continu et hacheur quatre quadrants</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Moteur à courant continu et hacheur quatre quadrants</h1>
+<p class="chapeau">Le rapport cyclique fixe la tension moyenne, le couple de charge fixe le courant. Passe d’un quadrant à l’autre et regarde l’énergie changer de sens.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Hacheur parfait à commande complémentaire, $E=240$ V, tension montée en rampe de 150 V/s, $R=2$ Ω, $k\Phi=1{,}5$ V·s/rad à plein flux :</p>$$\left\{\begin{aligned}\tension{\overline{U}}&=(2\alpha-1)\,E\\\tension{\overline U}&=k\Phi\,\Omega+\chute{R\,\courant{I}}\\\Gamma&=k\Phi\,\courant{I}\end{aligned}\right.$$</div>
+<div><p>Le point de fonctionnement est à l’intersection de la charge et de la caractéristique du moteur :</p>$$\Omega=\frac{\tension{\overline U}}{k\Phi}-\frac{R}{(k\Phi)^2}\,\Gamma$$
+<p>Le détail est dans les <a href="../#/matiere/machines-electriques">cours de machines électriques</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, symbole, nombre, borne, fleche } = Outil, PI = Math.PI, E = 240, R = 2, Lm = .02, K0 = 1.5, J = .5, f = .02;
+let w = 0, i = 0, u = 0, tps = 0, der = 0, H = { t: [], n: [], c: [], g: [] };
+const B = Banc({
+  reglages: [
+    { id: "alpha", nom: "Rapport cyclique α", min: 0, max: 1, pas: .01, val: .8, dec: 2 },
+    { id: "charge", nom: "Charge entraînée", val: "lev", choix: [["lev", "Levage"], ["vent", "Ventilateur"]] },
+    { id: "cr", nom: "Couple de charge", min: -20, max: 20, pas: 1, val: 10, unite: "N·m" },
+    { id: "flux", nom: "Flux d’excitation", min: 50, max: 100, pas: 1, val: 100, unite: "%" }
+  ], maj: p => dessiner(p), depart() { w = i = u = 0; },
+  anime(p, dt) {
+    const K = K0 * p.flux / 100, n = Math.ceil(dt / 5e-4), h = dt / n || 0;
+    for (let k = 0; k < n; k++) { const uc = (2 * p.alpha - 1) * E; u += borne(uc - u, -150 * h, 150 * h); i += h * (u - R * i - K * w) / Lm; w += h * (K * i - f * w - charge(p, w)) / J; }
+    tps += dt; if (tps - der > .04) { der = tps; H.t.push(tps); H.n.push(w * 30 / PI); H.c.push(i); H.g.push(K * i); if (H.t.length > 260) for (const a of Object.values(H)) a.shift(); }
+    dessiner(p);
+  }
+});
+const charge = (p, w) => p.charge === "lev" ? p.cr : p.cr * w * Math.abs(w) / 157 ** 2;
+const sch = B.ajouter(B.schema("0 0 560 290", "Hacheur quatre quadrants et moteur")), dit = B.ajouter(B.dit());
+const gq = graphe({ titre: "Plan couple, vitesse", h: 330, nx: "couple (N·m)", ny: "tr/min", fixe: true });
+const gn = graphe({ titre: "Vitesse", h: 150, ny: "tr/min", nx: "s", fixe: true }), gc = graphe({ titre: "Courant d’induit", h: 150, ny: "A", nx: "s", fixe: true });
+const col = document.createElement("div"); col.style.cssText = "display:grid;gap:14px;min-width:0"; col.append(gn.el, gc.el); B.cote2(gq, col);
+const mes = B.ajouter(B.mesures([["u", "Tension moyenne"], ["i", "Courant"], ["n", "Vitesse"], ["e", "Force électromotrice"], ["c", "Couple"], ["p", "Puissance prise à la source"]]));
+{ // pont en H, moteur au centre
+  const TD = (x, y, n) => `<path transform="translate(${x} ${y}) rotate(90)" d="M-30 0H-15L-6 11M6 11L15 0H30M-14 11H14M-14 17H14M0 17V24M15 0L5 3.500M15 0L13 9.500M-22 0V-18H-7M-7 -26V-10M8 -26V-10L-7 -18ZM8 -18H22V0"/><text x="${x - 34}" y="${y + 6}" text-anchor="end">T<tspan font-size="14" dy="4">${n}</tspan></text>`;
+  sch.dessin(`<path d="M60 115V30H400M60 175V260H400"/>` + symbole("E", 60, 145, 90, "E", { dx: -30, dy: 6, c: "f-tension" }) + `<path d="M200 30V260M400 30V260" stroke="none"/><path d="M200 90V200M400 90V200M200 145H266M334 145H400"/>` + TD(200, 60, 1) + TD(200, 230, 2) + TD(400, 60, 3) + TD(400, 230, 4)
+    + `<circle cx="300" cy="145" r="34"/><g id="rot"><path d="M300 145V121" stroke-width="4"/><circle class="f-encre" cx="300" cy="145" r="4"/></g><g id="cour"></g><text class="mot" x="300" y="206" text-anchor="middle" id="sens"></text><g id="ener"></g><text class="mot" x="490" y="150" text-anchor="middle" id="quad"></text>`);
+}
+let ang = 0;
+function dessiner(p) {
+  const K = K0 * p.flux / 100, n = w * 30 / PI, c = K * i, P = u * i, uc = (2 * p.alpha - 1) * E;
+  ang = (ang + n * .02) % 360; sch.$("rot").setAttribute("transform", `rotate(${ang.toFixed(0)} 300 145)`);
+  const l = borne(Math.abs(i) * 1.2, 0, 34); sch.$("cour").innerHTML = l > 2 ? (i > 0 ? fleche(214, 131, 224 + l, 131, "courant", "", 3) : fleche(258, 131, 248 - l, 131, "courant", "", 3)) + `<text class="f-courant" x="236" y="118" text-anchor="middle">i</text>` : "";
+  sch.$("ener").innerHTML = Math.abs(P) > 40 ? (P > 0 ? fleche(90, 145, 160, 145, "puissance", "", 5) : fleche(160, 145, 90, 145, "puissance", "", 5)) + `<text class="mot f-puissance" x="125" y="126" text-anchor="middle">énergie</text>` : "";
+  sch.$("sens").textContent = Math.abs(n) < 15 ? "à l’arrêt" : n > 0 ? "marche avant" : "marche arrière";
+  const q = Math.abs(n) < 15 || Math.abs(c) < .4 ? 0 : n > 0 ? (c > 0 ? 1 : 2) : c < 0 ? 3 : 4;
+  sch.$("quad").textContent = q ? "Quadrant " + q : "";
+  const N = 2600, C = 60, carac = (U, cc) => (U / K - R * cc / K / K) * 30 / PI, cs = [-C, C], ws = Array.from({ length: 61 }, (_, k) => (k - 30) * N / 30);
+  gq.maj({ x: [-C, C], y: [-N, N], courbes: [{ x: cs, y: cs.map(x => carac(uc, x)), c: "tension", nom: "moteur à U réglée" }, ...(p.charge === "lev" ? [{ x: [p.cr, p.cr + 1e-6], y: [-N, N], c: "chute", nom: "charge" }] : [{ x: (p.cr < 0 ? ws.slice().reverse() : ws).map(v => charge(p, v * PI / 30)), y: p.cr < 0 ? ws.slice().reverse() : ws, c: "chute", nom: "charge" }]), { x: H.g.slice(-70), y: H.n.slice(-70), c: "encre", fin: 1, pale: .5 }],
+    points: [{ x: borne(c, -C, C), y: n, c: "courant" }], droites: [] });
+  const t0 = Math.max(0, tps - 10), x = [t0, t0 + 10]; gn.maj({ x, y: [-N, N], courbes: [{ x: H.t, y: H.n, c: "tension" }] }); gc.maj({ x, y: [-50, 50], courbes: [{ x: H.t, y: H.c, c: "courant" }] });
+  mes.maj({ u: nombre(u, 0) + " V", i: nombre(i, 1) + " A", n: nombre(n, 0) + " tr/min", e: nombre(K * w, 0) + " V", c: nombre(c, 1) + " N·m", p: nombre(P, 0) + " W" });
+  if (Math.abs(i) > 25) dit.maj("Le courant dépasse largement sa valeur nominale (15 A). Un vrai variateur le limiterait.", 1);
+  else dit.maj(q === 0 ? "Autour de l’arrêt : change α. À 0,5 la tension moyenne est nulle, au-dessus le moteur avance, en dessous il recule." : q === 1 || q === 3 ? `<b>Quadrant ${q}</b>, fonctionnement moteur : couple et vitesse ont le même signe, l’énergie va de la source vers la charge.` : `<b>Quadrant ${q}</b>, freinage : couple et vitesse sont de signes contraires. ${P < -1 ? "L’énergie revient vers la source : c’est la récupération." : "La charge entraîne le moteur, mais toute l’énergie part en chaleur dans l’induit."}`);
+}
+B.bouton("Arrêter le moteur", () => { w = i = u = 0; });
+B.demarrer();
+</script>
+</body>
+</html>

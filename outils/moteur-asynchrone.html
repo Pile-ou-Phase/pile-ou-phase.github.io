@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteur asynchrone et loi U/f</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Moteur asynchrone et loi U/f</h1>
+<p class="chapeau">La vitesse suit la fréquence. En gardant U/f constant, toute la courbe de couple glisse sans se déformer, jusqu’à la tension maximale.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Moteur à $p=2$ paires de pôles, 230 V par phase, $R_s=0{,}6$ Ω, fuites $X=2{,}4$ Ω à 50 Hz et proportionnelles à $f$. Le courant magnétisant est négligé, le variateur monte de 20 Hz par seconde.</p>$$g=\frac{n_s-n}{n_s}$$</div>
+<div>$$\Gamma=\frac{3p}{\omega}\;\frac{R_r}{g}\;\frac{\tension{V}^2}{\left(R_s+\dfrac{R_r}{g}\right)^2+X^2}$$
+<p>Le détail est dans les <a href="../#/matiere/machines-electriques">cours de machines électriques</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, borne } = Outil, PI = Math.PI, Vn = 230, pp = 2, Rs = .6, X50 = 2.4, J = .5;
+let w = 0, fr = 0, tps = 0, der = 0, H = { t: [], n: [], c: [] };
+const B = Banc({
+  reglages: [
+    { id: "mode", nom: "Alimentation", val: "uf", choix: [["uf", "Variateur U/f"], ["res", "Réseau 50 Hz"]] },
+    { id: "f", nom: "Fréquence", min: 2, max: 100, pas: 1, val: 40, unite: "Hz" },
+    { id: "vb", nom: "Tension ajoutée à basse vitesse", min: 0, max: 30, pas: 1, val: 0, unite: "V" },
+    { id: "v", nom: "Tension simple", min: 60, max: 230, pas: 5, val: 230, unite: "V" },
+    { id: "rr", nom: "Résistance du rotor", min: .2, max: 3, pas: .1, val: .5, dec: 1, unite: "Ω" },
+    { id: "charge", nom: "Charge entraînée", val: "cst", choix: [["cst", "Couple constant"], ["vent", "Ventilateur"]] },
+    { id: "cr", nom: "Couple de charge", min: 0, max: 100, pas: 1, val: 40, unite: "N·m" }
+  ], maj: p => dessiner(p),
+  anime(p, dt) {
+    const but = p.mode === "uf" ? p.f : 50, n = Math.ceil(dt / 1e-3), h = dt / n || 0;
+    for (let k = 0; k < n; k++) { fr = p.mode === "uf" ? fr + borne(but - fr, -20 * h, 20 * h) : 50; w = Math.max(0, w + h * (couple(p, fr, w) - charge(p, w)) / J); }
+    tps += dt; if (tps - der > .04) { der = tps; H.t.push(tps); H.n.push(w * 30 / PI); H.c.push(couple(p, fr, w)); if (H.t.length > 260) for (const a of Object.values(H)) a.shift(); }
+    dessiner(p);
+  }, depart() { w = fr = 0; }
+});
+const loi = (p, f) => p.mode === "res" ? p.v : Math.min(Vn, p.vb + (Vn - p.vb) * f / 50), charge = (p, w) => p.charge === "cst" ? p.cr : p.cr * (w / 157) ** 2;
+// Couple électromagnétique : Γ = (3p/ω)·(Rr/g)·I², I = V / √((Rs + Rr/g)² + X²)
+function etat(p, f, w) { if (f < .05) return { c: 0, i: 0, g: 1 }; const we = 2 * PI * f, g = 1 - pp * w / we, V = loi(p, f), X = X50 * f / 50; if (Math.abs(g) < 1e-6) return { c: 0, i: 0, g }; const r = p.rr / g, i = V / Math.hypot(Rs + r, X); return { c: 3 * pp / we * r * i * i, i, g }; }
+const couple = (p, f, w) => etat(p, f, w).c;
+const maxi = (p, f) => { const X = X50 * f / 50, V = loi(p, f); return 3 * pp / (2 * PI * f) * V * V / 2 / (Rs + Math.hypot(Rs, X)); };
+const gm = B.ajouter(graphe({ titre: "Couple selon la vitesse", h: 330, nx: "tr/min", ny: "N·m", fixe: true })), dit = B.ajouter(B.dit());
+const mes = B.ajouter(B.mesures([["f", "Fréquence actuelle"], ["v", "Tension simple"], ["n", "Vitesse"], ["g", "Glissement"], ["c", "Couple"], ["i", "Courant rotor (ramené)"], ["pj", "Pertes dans le rotor"]]));
+const gv = graphe({ titre: "Loi tension, fréquence", h: 200, nx: "Hz", ny: "V", fixe: true }), gn = graphe({ titre: "Vitesse au cours du temps", h: 200, nx: "s", ny: "tr/min", fixe: true });
+B.cote2(gv, gn);
+const X = Array.from({ length: 401 }, (_, k) => k * 8);
+function dessiner(p) {
+  const uf = p.mode === "uf"; B.montrer("f", uf); B.montrer("vb", uf); B.montrer("v", !uf);
+  const e = etat(p, fr, w), n = w * 30 / PI, but = uf ? p.f : 50, cour = f => X.map(x => couple(p, f, x * PI / 30)), M = 240;
+  gm.maj({ x: [0, 3200], y: [-60, M], courbes: [...(uf ? [10, 20, 30, 50, 75, 100] : []).map((f, k) => ({ x: X, y: cour(f), c: "doux", fin: 1, pale: .55, nom: k ? "" : "à 10, 20, 30, 50, 75 et 100 Hz" })), { x: X, y: cour(Math.max(.3, fr)), c: "tension", nom: "moteur à " + nombre(fr, 0) + " Hz" }, { x: X, y: X.map(x => charge(p, x * PI / 30)), c: "chute", nom: "charge" }], points: [{ x: n, y: borne(e.c, -60, M), c: "courant" }] });
+  const F = [0, 50, 100]; gv.maj({ x: [0, 100], y: [0, 260], courbes: [{ x: F, y: F.map(f => loi(p, f)), c: "tension" }], points: [{ x: fr, y: loi(p, fr), c: "courant", nom: nombre(loi(p, fr), 0) + " V" }] });
+  const t0 = Math.max(0, tps - 10); gn.maj({ x: [t0, t0 + 10], y: [0, 3200], courbes: [{ x: H.t, y: H.n, c: "tension" }], droites: [{ y: 30 * but, c: "doux", nom: "synchronisme" }] });
+  mes.maj({ f: nombre(fr, 1) + " Hz", v: nombre(loi(p, fr), 0) + " V", n: nombre(n, 0) + " tr/min", g: nombre(100 * e.g, 1) + " %", c: nombre(e.c, 0) + " N·m", i: nombre(e.i, 0) + " A", pj: nombre(3 * p.rr * e.i ** 2 / 1000, 1) + " kW" });
+  const cm = maxi(p, but), dem = couple(p, but, 0), besoin = charge(p, PI * but / pp * .9);
+  if (cm < besoin) dit.maj(but > 50 ? "La charge demande plus que le couple maximal : le moteur <b>décroche</b>. Au-dessus de 50 Hz la tension ne monte plus, le flux baisse et le couple maximal chute comme 1/f²." : p.vb < 15 && uf ? "À basse fréquence, la chute de tension dans le stator mange une bonne part de la tension : le couple maximal ne suffit plus. Ajoute quelques volts à basse vitesse." : "La charge demande plus que le couple maximal : le moteur <b>décroche</b> ou ne démarre pas.", 1);
+  else if (e.c < -2) dit.maj("La vitesse dépasse celle du champ : glissement négatif, le moteur freine et renvoie de l’énergie vers le variateur.");
+  else if (!uf && w < 5 && dem < charge(p, w)) dit.maj("Le couple de démarrage est trop faible pour cette charge. Augmente la résistance du rotor ou la tension.", 1);
+  else if (e.i > 30) dit.maj("Fort glissement : le courant est très élevé (la valeur nominale est de l’ordre de 15 A). C’est ce que le variateur évite en montant la fréquence en rampe.", 1);
+  else dit.maj(but > 50 ? "Au-dessus de 50 Hz, la tension est bloquée à 230 V : c’est le <b>défluxage</b>. On gagne en vitesse, on perd en couple." : uf ? "Le flux reste constant : le couple maximal varie peu de 50 à 30 Hz, et l’écart en tr/min avec le synchronisme ne dépend presque que du couple." : "Sur le réseau, le champ tourne toujours à 1500 tr/min. Baisser la tension réduit le couple comme V², mais presque pas la vitesse.");
+}
+B.bouton("Redémarrer de l’arrêt", () => { w = fr = 0; });
+B.demarrer();
+</script>
+</body>
+</html>

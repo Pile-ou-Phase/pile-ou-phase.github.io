@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit RLC en régime sinusoïdal</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Circuit RLC en régime sinusoïdal</h1>
+<p class="chapeau">Change la fréquence et regarde le circuit passer de capacitif à inductif, avec la résonance entre les deux.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Composants parfaits, source de 10 V efficaces. Le courant sert de référence des phases, il est donc porté par l’axe horizontal, comme $U_R$.</p>$$\tension{\underline U}=\left(R+jL\omega+\frac{1}{jC\omega}\right)\courant{\underline I}$$</div>
+<div>$$\left\{\begin{aligned}Z&=\sqrt{R^2+\left(L\omega-\frac{1}{C\omega}\right)^2}\\\tan\varphi&=\frac{L\omega-\frac{1}{C\omega}}{R}\\f_0&=\frac{1}{2\pi\sqrt{LC}}\end{aligned}\right.$$
+<p>Le détail est dans les <a href="../#/matiere/electrocinetique">cours d’électrocinétique</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, symbole, nombre } = Outil, PI = Math.PI, U = 10;
+const B = Banc({
+  reglages: [
+    { id: "f", nom: "Fréquence", min: 20, max: 1000, pas: 5, val: 200, unite: "Hz" },
+    { id: "R", nom: "Résistance R", min: 2, max: 200, pas: 1, val: 30, unite: "Ω" },
+    { id: "L", nom: "Inductance L", min: 1, max: 100, pas: 1, val: 30, unite: "mH" },
+    { id: "C", nom: "Capacité C", min: 1, max: 100, pas: 1, val: 10, unite: "µF" }
+  ], maj
+});
+const sch = B.ajouter(B.schema("0 0 560 150", "Circuit R, L, C en série", `<path d="M60 60V40H130M190 40H230M290 40H330M390 40H470V130H60V120"/>` + symbole("V", 60, 90, 90, "u", { dx: -32, dy: 6, c: "f-tension" }) + symbole("R", 160, 40, 0, "R") + symbole("L", 260, 40, 0, "L") + symbole("C", 360, 40, 0, "C", { dy: -20 }) + `<path class="c-courant" d="M84 34L95 40L84 46"/><text class="f-courant" x="90" y="24" text-anchor="middle">i</text>`)), dit = B.ajouter(B.dit());
+const gf = graphe({ titre: "Diagramme de Fresnel des tensions (V)", carre: true, hmax: 380, fixe: true }), gt = graphe({ titre: "Tensions au cours du temps", h: 240, ny: "V", nx: "ms", unite: "V", dec: 1 }), gz = graphe({ titre: "Impédance selon la fréquence", h: 230, ny: "Ω", nx: "Hz", unite: "Ω", dec: 0 });
+B.cote2(gf, gt);
+const mes = B.ajouter(B.mesures([["z", "Impédance Z"], ["i", "Courant efficace"], ["ph", "Déphasage φ"], ["p", "Puissance active"], ["q", "Puissance réactive"], ["f0", "Fréquence de résonance"], ["qf", "Facteur de qualité"]])); B.ajouter(gz);
+function maj(p) {
+  const w = 2 * PI * p.f, L = p.L * 1e-3, C = p.C * 1e-6, xl = L * w, xc = 1 / C / w, X = xl - xc, Z = Math.hypot(p.R, X), I = U / Z, ph = Math.atan2(X, p.R), f0 = 1 / (2 * PI * Math.sqrt(L * C)), ur = p.R * I, ul = xl * I, uc = xc * I;
+  const g = [10, 12, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 500, 1000, 2000].find(v => v >= 1.12 * Math.max(U, ur, ul, uc)) || 5000;
+  gf.maj({ x: [-g * .35, g * 1.15], y: [-g, g], courbes: [], vecteurs: [{ x: ur, y: 0, c: "courant", nom: "U<tspan font-size='11' dy='3'>R</tspan>", l: 3.5 }, { x0: ur, y0: 0, x: ur, y: ul, c: "puissance", nom: "U<tspan font-size='11' dy='3'>L</tspan>", l: 3.5, mi: -1 }, { x0: ur + g * .035, y0: ul, x: ur + g * .035, y: ul - uc, c: "chute", nom: "U<tspan font-size='11' dy='3'>C</tspan>", l: 3.5, mi: -1 }, { x: ur, y: ul - uc, c: "tension", nom: "U", l: 4.5 }] });
+  const T = 1000 / p.f, t = Array.from({ length: 241 }, (_, k) => k * T / 120), s = Math.SQRT2, m = 1.25 * U * s;
+  gt.maj({ x: [0, 2 * T], y: [-m, m], courbes: [{ x: t, y: t.map(x => U * s * Math.sin(w * x / 1e3)), c: "tension", nom: "u" }, { x: t, y: t.map(x => ur * s * Math.sin(w * x / 1e3 - ph)), c: "courant", nom: "u<sub>R</sub>, image du courant" }] });
+  const F = Array.from({ length: 197 }, (_, k) => 20 + 5 * k), zm = Math.max(100, Math.min(600, 4 * Math.sqrt(L / C) + p.R)); // échelle liée à l'impédance caractéristique
+  gz.maj({ x: [0, 1000], y: [0, zm], courbes: [{ x: F, y: F.map(f => 2 * PI * f * L), c: "puissance", nom: "Lω", fin: 1, tirets: 1 }, { x: F, y: F.map(f => 1 / (2 * PI * f * C)), c: "chute", nom: "1/(Cω)", fin: 1, tirets: 1 }, { x: F, y: F.map(f => Math.hypot(p.R, 2 * PI * f * L - 1 / (2 * PI * f * C))), c: "tension", nom: "Z" }], points: [{ x: p.f, y: Math.min(Z, zm), c: "courant" }], droites: [{ x: f0, c: "doux", nom: "résonance" }] });
+  const fo = v => v >= 1000 ? nombre(v / 1000, 2) + " kHz" : nombre(v, 0) + " Hz";
+  mes.maj({ z: nombre(Z, 0) + " Ω", i: nombre(I * 1000, 0) + " mA", ph: nombre(ph * 180 / PI, 0) + "°", p: nombre(p.R * I * I, 2) + " W", q: nombre(X * I * I, 2) + " var", f0: fo(f0), qf: nombre(Math.sqrt(L / C) / p.R, 2) });
+  if (Math.abs(X) < .06 * p.R) dit.maj(`<b>Résonance</b> : les tensions de L et de C se compensent, le courant est maximal et en phase avec u.${ul > 1.05 * U ? " Chacune dépasse pourtant la tension de la source : c’est la surtension." : ""}`);
+  else dit.maj(X > 0 ? "Au-dessus de la résonance, L domine : le circuit est <b>inductif</b>, le courant est en retard sur la tension." : "En dessous de la résonance, C domine : le circuit est <b>capacitif</b>, le courant est en avance sur la tension.");
+}
+B.demarrer();
+</script>
+</body>
+</html>

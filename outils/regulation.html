@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régulation de vitesse d’un moteur</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Régulation de vitesse d’un moteur</h1>
+<p class="chapeau">Deux boucles emboîtées : celle de vitesse demande un courant, celle de courant l’impose au moteur. Règle le correcteur et regarde la réponse.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Moteur à flux constant, $k=1{,}5$ N·m/A, $J=0{,}2$ kg·m², frottement $f=0{,}02$ N·m·s/rad. La boucle de courant, réglée, se comporte comme un premier ordre.</p>$$C(p)=K_p\left(1+\frac{1}{T_i\,p}\right)$$</div>
+<div><p>Tant que le courant n’est pas en limite et que la boucle de courant est bien plus rapide :</p>$$\omega_n=\sqrt{\frac{k\,K_p}{J\,T_i}},\qquad \xi=\frac{f+k\,K_p}{2\,J\,\omega_n}$$
+<p>Le détail est dans les <a href="../#/matiere/automatique-et-regulation">cours d’automatique et régulation</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, borne } = Outil, K = 1.5, J = .2, f = .02, REF = 100, T = 3, T1 = 1.6, h = 5e-4;
+const B = Banc({
+  reglages: [
+    { id: "kp", nom: "Gain proportionnel K<sub>p</sub>", min: .1, max: 10, pas: .1, val: 2, dec: 1, unite: "A·s/rad" },
+    { id: "int", nom: "Action intégrale", val: "oui", choix: [["oui", "Avec"], ["non", "Sans"]] },
+    { id: "ti", nom: "Temps d’intégration T<sub>i</sub>", min: .02, max: 1.5, pas: .01, val: .3, dec: 2, unite: "s" },
+    { id: "tc", nom: "Constante de la boucle de courant", min: 1, max: 100, pas: 1, val: 5, unite: "ms" },
+    { id: "im", nom: "Limite de courant", min: 15, max: 150, pas: 5, val: 40, unite: "A" },
+    { id: "aw", nom: "Blocage de l’intégrale en limite", val: "oui", choix: [["oui", "Oui"], ["non", "Non"]] },
+    { id: "cr", nom: "Couple de charge à 1,6 s", min: 0, max: 20, pas: 1, val: 15, unite: "N·m" }
+  ], maj
+});
+const sch = B.ajouter(B.schema("0 0 720 170", "Schéma des deux boucles")); sch.svg.style.maxWidth = "760px";
+{ const boite = (x, l, t) => `<rect x="${x}" y="45" width="${l}" height="50"/><text class="mot" x="${x + l / 2}" y="76" text-anchor="middle">${t}</text>`, fl = (a, b, y = 70) => `<path d="M${a} ${y}H${b - 2}M${b - 9} ${y - 5}L${b - 1} ${y}L${b - 9} ${y + 5}"/>`, som = x => `<circle cx="${x}" cy="70" r="13"/><path d="M${x - 5} 70H${x + 5}M${x} 65V75" stroke-width="1.600"/><text class="mot" x="${x + 10}" y="100">−</text>`;
+  sch.dessin(fl(20, 77) + `<text x="24" y="60">Ω<tspan font-size="14" dy="5">réf</tspan></text>` + som(90) + fl(103, 130) + boite(130, 70, "PI") + fl(200, 235) + `<path d="M235 45H285V95H235ZM243 85H253L267 55H277" /><text class="mot" x="260" y="36" text-anchor="middle">limite</text>` + fl(285, 335) + `<text class="f-courant" x="302" y="60">i<tspan font-size="14" dy="5">réf</tspan></text>` + boite(335, 158, "boucle de courant") + fl(493, 530) + `<text class="f-courant" x="505" y="60">i</text>` + boite(530, 80, "moteur") + fl(610, 700) + `<text x="672" y="60">Ω</text><path d="M650 70V145H90V85M85 93L90 84L95 93"/><circle class="f-encre" cx="650" cy="70" r="3.500"/><path class="c-chute" d="M565 12V43M560 34L565 44L570 34"/><text class="f-chute" x="575" y="26">Γ<tspan font-size="14" dy="5">r</tspan></text><text class="mot" x="370" y="138" text-anchor="middle">mesure de la vitesse</text>`); }
+const dit = B.ajouter(B.dit()), gn = B.ajouter(graphe({ titre: "Vitesse", h: 260, ny: "rad/s", nx: "s", unite: "rad/s", lecture: x => gi.curseur(x) })), gi = B.ajouter(graphe({ titre: "Courant", h: 200, ny: "A", nx: "s", unite: "A", lecture: x => gn.curseur(x) }));
+const mes = B.ajouter(B.mesures([["d", "Dépassement"], ["tr", "Temps de réponse à 5 %"], ["e", "Écart final"], ["ch", "Chute de vitesse sous charge"], ["wn", "Pulsation propre"], ["xi", "Amortissement"]]));
+function simuler(p) {
+  const X = [], W = [], I = []; let w = 0, i = 0, s = 0;
+  for (let k = 0; k <= T / h; k++) {
+    const t = k * h; if (k % 6 === 0) { X.push(t); W.push(w); I.push(i); }
+    const e = REF - w, u = p.kp * e + s, r = borne(u, -p.im, p.im);
+    if (p.int === "oui" && (p.aw === "non" || u === r || u * e < 0)) s += h * p.kp * e / p.ti;
+    i += h * (r - i) / (p.tc * 1e-3); w += h * (K * i - f * w - (t >= T1 ? p.cr : 0)) / J;
+  }
+  return { X, W, I };
+}
+function maj(p) {
+  const pi = p.int === "oui"; B.montrer("ti", pi); B.montrer("aw", pi);
+  const { X, W, I } = simuler(p), n1 = X.findIndex(x => x >= T1), av = W.slice(0, n1), fin = W[W.length - 1], bas = Math.min(...W.slice(n1)), mx = Math.max(...av), d = Math.max(0, mx - REF);
+  let tr = 0; av.forEach((w, k) => { if (Math.abs(w - REF) > 5) tr = X[k + 1] ?? Infinity; }); const stable = tr < T1 - .02;
+  gn.maj({ x: [0, T], y: [0, Math.max(140, Math.min(220, mx * 1.1))], courbes: [{ x: [0, T], y: [REF, REF], c: "doux", nom: "consigne", tirets: 1, fin: 1, muet: 1 }, { x: X, y: W, c: "tension", nom: "Ω" }], droites: [{ x: T1, c: "chute", nom: p.cr ? "charge" : "" }] });
+  const m = p.im * 1.2; gi.maj({ x: [0, T], y: [-m, m], courbes: [{ x: X, y: I, c: "courant", nom: "i" }], droites: [{ y: p.im, c: "doux", nom: "limite" }, { y: -p.im, c: "doux" }] });
+  const wn = Math.sqrt(K * p.kp / J / p.ti), xi = (f + K * p.kp) / (2 * J * wn);
+  mes.maj({ d: nombre(d, 0) + " %", tr: stable ? nombre(tr, 2) + " s" : "–", e: nombre(REF - fin, 1) + " rad/s", ch: nombre(Math.max(0, W[n1] - bas), 1) + " rad/s", wn: pi ? nombre(wn, 1) + " rad/s" : null, xi: pi ? nombre(xi, 2) : null });
+  const q = W.slice(Math.floor(n1 * .75), n1), osc = Math.max(...q) - Math.min(...q);
+  if (osc > 8) dit.maj("La vitesse oscille encore : la boucle de vitesse est trop rapide pour la boucle de courant, ou l’intégrale est trop vive. Baisse K<sub>p</sub>, augmente T<sub>i</sub> ou accélère la boucle de courant.", 1);
+  else if (pi && p.aw === "non" && d > 8) dit.maj("Pendant la limitation, l’intégrale continue de monter. Elle met ensuite du temps à redescendre, d’où ce grand dépassement. Bloque-la quand le courant est en limite.", 1);
+  else if (!pi) dit.maj(`Sans intégrale, il faut un écart pour produire du courant : la vitesse finit ${nombre(REF - fin, 1)} rad/s sous la consigne dès que la charge arrive.`);
+  else if (d > 15) dit.maj("Fort dépassement : augmente T<sub>i</sub> pour amortir la réponse.", 1);
+  else dit.maj("Au démarrage, le courant reste en limite et le moteur accélère à couple constant. Ensuite le correcteur prend la main, et l’intégrale annule l’écart après l’arrivée de la charge.");
+}
+B.demarrer();
+</script>
+</body>
+</html>

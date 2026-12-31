@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onduleur et modulation de largeur d’impulsion</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Onduleur et modulation de largeur d’impulsion</h1>
+<p class="chapeau">Compare une référence à une porteuse et regarde ce que deviennent la tension, le courant et le spectre.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Interrupteurs parfaits, sans temps mort, charge $R=10$ Ω en série avec L, régime permanent. Sans surmodulation, l’amplitude du fondamental est proportionnelle à $m$ :</p></div>
+<div>$$\left\{\begin{aligned}&\text{pont en H : }\tension{\hat U_1}=m\,E\\&\text{triphasé, entre phases : }\tension{\hat U_1}=\frac{\sqrt3}{2}\,m\,E\end{aligned}\right.$$
+<p>Le détail est dans les <a href="../#/matiere/electronique-de-puissance">cours d’électronique de puissance</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, symbole, nombre, harmoniques, efficace, fleche } = Outil, PI = Math.PI, R = 10;
+const B = Banc({
+  reglages: [
+    { id: "type", nom: "Commande", val: "tri", choix: [["plein", "Pleine onde"], ["bi", "Pont en H, bipolaire"], ["uni", "Pont en H, unipolaire"], ["tri", "Triphasé, sinus"], ["h3", "Triphasé, avec rang 3"]] },
+    { id: "m", nom: "Indice de modulation m", min: 0, max: 1.3, pas: .01, val: .8, dec: 2 },
+    { id: "mf", nom: "Rapport de fréquences m<sub>f</sub>", min: 9, max: 63, pas: 6, val: 21 },
+    { id: "f", nom: "Fréquence de sortie", min: 10, max: 100, pas: 1, val: 50, unite: "Hz" },
+    { id: "L", nom: "Inductance de charge", min: 0, max: 60, pas: 1, val: 20, unite: "mH" },
+    { id: "E", nom: "Tension continue E", min: 100, max: 700, pas: 10, val: 540, unite: "V" }
+  ], maj
+});
+const sch = B.ajouter(B.schema("0 0 560 300", "Schéma de l’onduleur")), dit = B.ajouter(B.dit()), deg = [0, 60, 120, 180, 240, 300, 360].map(d => [d, d + "°"]);
+let x0 = 70, etat = () => [];
+const lire = x => { x0 = x; for (const g of [gr, gu, gi]) g.curseur(x); sch.allume(etat(x)); };
+const o = { gx: deg, curseur: x0, lecture: lire };
+const gr = B.ajouter(graphe({ titre: "Porteuse et références", h: 190, dec: 2, ...o }));
+const gu = B.ajouter(graphe({ titre: "Tension de sortie", h: 210, ny: "V", unite: "V", dec: 0, ...o }));
+const gi = graphe({ titre: "Courant dans la charge", h: 200, ny: "A", unite: "A", ...o }), gs = graphe({ titre: "Spectre de la tension", h: 200, ny: "V", nx: "rang", fixe: true });
+B.cote2(gi, gs);
+const mes = B.ajouter(B.mesures([["u1", "Fondamental (crête)"], ["ue", "Tension efficace"], ["tu", "Distorsion de la tension"], ["ti", "Distorsion du courant"], ["fd", "Fréquence de découpage"]]));
+let dernier = "";
+function schema(tri) {
+  const xs = tri ? [150, 250, 350] : [190, 350], pt = (x, y) => `<circle class="f-encre" cx="${x}" cy="${y}" r="3.500"/>`;
+  const TD = (id, x, y, n) => `<g id="k_${id}"><path transform="translate(${x} ${y}) rotate(90)" d="M-30 0H-15L-6 11M6 11L15 0H30M-14 11H14M-14 17H14M0 17V24M15 0L5 3.500M15 0L13 9.500M-22 0V-18H-7M-7 -26V-10M8 -26V-10L-7 -18ZM8 -18H22V0"/><text x="${x - 34}" y="${y - 8}" text-anchor="end" font-size="16">T<tspan font-size="13" dy="4">${n}</tspan></text></g>`;
+  let s = `<path d="M50 120V35H${xs[xs.length - 1]}M50 180V265H${xs[xs.length - 1]}"/>` + symbole("E", 50, 150, 90, "E", { dx: -28, dy: 6, c: "f-tension" });
+  xs.forEach((x, i) => { s += `<path d="M${x} 95V205"/>` + TD(i + "h", x, 65, i * 2 + 1) + TD(i + "b", x, 235, i * 2 + 2); });
+  if (tri) s += [110, 150, 190].map((y, i) => `<path d="M${xs[i]} ${y}H400"/>` + pt(xs[i], y) + symbole("L", 430, y) + `<path d="M460 ${y}H465"/>` + symbole("R", 495, y)).join("") + `<path d="M525 110V190"/>` + pt(525, 150) + `<text class="mot" x="538" y="156">N</text>`;
+  else s += symbole("L", 240, 150, 0, "L") + symbole("R", 300, 150, 0, "R") + `<path d="M190 150H210M330 150H350"/>` + pt(190, 150) + pt(350, 150) + `<path class="c-tension" d="M328 182H214M224 177L213 182L224 187"/><text class="f-tension" x="270" y="203" text-anchor="middle">u</text>`;
+  sch.dessin(s);
+}
+function maj(p) {
+  const tri = p.type === "tri" || p.type === "h3", plein = p.type === "plein"; if (String(tri) !== dernier) { schema(tri); dernier = String(tri); }
+  B.montrer("m", !plein); B.montrer("mf", !plein);
+  const mf = p.mf, per = plein ? 36 : mf, N = per * 160, E = p.E, w = 2 * PI * p.f, tau = p.L * 1e-3 / R, m = p.m;
+  const port = t => { const x = ((t * mf / 2 / PI + .25) % 1 + 1) % 1; return x < .5 ? 4 * x - 1 : 3 - 4 * x; };
+  const ref = (t, k) => m * Math.sin(t - k * 2 * PI / 3) + (p.type === "h3" ? m / 6 * Math.sin(3 * t) : 0);
+  const bras = t => plein ? [Math.sin(t) >= 0, Math.sin(t) < 0] : p.type === "bi" ? (c => [c, !c])(ref(t, 0) > port(t)) : p.type === "uni" ? [ref(t, 0) > port(t), -ref(t, 0) > port(t)] : [0, 1, 2].map(k => ref(t, k) > port(t));
+  etat = x => bras(x * PI / 180 + 1e-9).map((h, i) => i + (h ? "h" : "b"));
+  const X = [], S = [], U = [], VN = [[], [], []];
+  for (let n = 0; n < N; n++) { const t = 2 * PI * (n + .5) / N, s = bras(t).map(Number); X.push(360 * (n + .5) / N); U.push((s[0] - s[1]) * E); if (tri) for (let k = 0; k < 3; k++) VN[k].push((3 * s[k] - s[0] - s[1] - s[2]) * E / 3); }
+  const courant = u => { const dt = 1 / p.f / N, e = tau ? Math.exp(-dt / tau) : 0; let i = 0; for (const v of u) i = v / R + (i - v / R) * e; let d = i / (1 - (tau ? Math.exp(-1 / p.f / tau) : 0)); return u.map(v => d = v / R + (d - v / R) * e); };
+  const I = tri ? VN.map(courant) : [courant(U)];
+  const c = ["tension", "courant", "puissance"], maille = Array.from({ length: per * 2 * 2 + 1 }, (_, i) => i * 360 / (per * 4));
+  B.scene.contains(gr.el) && (gr.el.hidden = plein);
+  if (!plein) { const Z = Array.from({ length: 361 }, (_, i) => i); gr.maj({ x: [0, 360], y: [-1.4, 1.4], courbes: [{ x: maille, y: maille.map(x => port(x * PI / 180)), c: "doux", nom: "porteuse", fin: 1, muet: 1 }, ...(tri ? [0, 1, 2] : p.type === "uni" ? [0, 1] : [0]).map(k => ({ x: Z, y: Z.map(x => tri ? ref(x * PI / 180, k) : (k ? -1 : 1) * ref(x * PI / 180, 0)), c: c[k], nom: tri ? "phase " + "abc"[k] : k ? "référence opposée" : "référence" }))] }); }
+  const nu = Math.min(75, Math.max(25, 2 * mf + 5)), h = harmoniques(U, nu), hi = harmoniques(I[0], 1), eu = efficace(U), ei = efficace(I[0]);
+  const Y = X.map(x => x * PI / 180);
+  gu.titre(tri ? "Tension composée u<sub>ab</sub>" : "Tension de sortie u");
+  // phase du fondamental, pour le tracer sous la tension découpée
+  let a1 = 0, b1 = 0; U.forEach((u, n) => { a1 += u * Math.cos(Y[n]) * 2 / N; b1 += u * Math.sin(Y[n]) * 2 / N; });
+  gu.maj({ x: [0, 360], y: [-E * 1.4, E * 1.4], courbes: [{ x: X, y: U, c: "tension", nom: "u", fin: 1 }, { x: X, y: Y.map(t => a1 * Math.cos(t) + b1 * Math.sin(t)), c: "encre", nom: "fondamental" }] });
+  const im = Math.max(...I[0].map(Math.abs), .5) * 1.15;
+  gi.maj({ x: [0, 360], y: [-im, im], courbes: I.map((y, k) => ({ x: X, y, c: tri ? c[k] : "courant", nom: tri ? "i<sub>" + "abc"[k] + "</sub>" : "i", fin: k > 0 })) });
+  gs.maj({ x: [0, nu + 1], y: [0, E * 1.3], barres: h.slice(1).map((y, k) => ({ x: k + 1, y, c: k ? "tension" : "courant", l: Math.min(8, 300 / nu) })) });
+  const f1 = h[1], th = (e, f) => f < 1e-6 ? "–" : nombre(100 * Math.sqrt(Math.max(0, e * e - f * f / 2)) / (f / Math.SQRT2), 0) + " %";
+  mes.maj({ u1: nombre(f1, 0) + " V", ue: nombre(eu, 0) + " V", tu: th(eu, f1), ti: th(ei, hi[1]), fd: plein ? null : nombre(mf * p.f / 1e3, 2) + " kHz" });
+  const lim = p.type === "h3" ? 2 / Math.sqrt(3) : 1;
+  if (plein) dit.maj("Pleine onde : le fondamental est le plus grand possible (4E/π), mais les rangs 3, 5 et 7 sont tout près et le courant est déformé.");
+  else if (m > lim + .001) dit.maj("<b>Surmodulation</b> : la référence dépasse la porteuse, des impulsions disparaissent. Le fondamental n’augmente plus en proportion de m et des harmoniques de rang bas reviennent.", 1);
+  else dit.maj({ bi: "Bipolaire : la tension saute de +E à −E. Les harmoniques se groupent autour de m<sub>f</sub>.", uni: "Unipolaire : la tension passe par zéro et les harmoniques se groupent autour de 2 m<sub>f</sub>, deux fois plus loin pour la même fréquence de découpage.", tri: "Loin du fondamental, les harmoniques sont faciles à filtrer : l’inductance de la charge suffit à rendre le courant presque sinusoïdal.", h3: "Le rang 3 ajouté aplatit la référence sans apparaître entre phases : m peut monter jusqu’à 1,15 sans surmodulation." }[p.type]);
+  sch.allume(etat(x0));
+}
+B.demarrer();
+</script>
+</body>
+</html>

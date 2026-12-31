@@ -1,19 +1,59 @@
-/* DESIGN DU SITE : couleurs et police.
-   Change une valeur ici, renvoie ce fichier dans "commun" sur GitHub :
-   l'accueil et toutes les fiches se mettent à jour. */
+/* DESIGN DU SITE : couleurs et police. Changer une valeur ici la change partout (accueil, cours, outils). */
 @import url("https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap");
 :root{
-  color-scheme:light;
   --police:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bandeau:#1f8ae5;   /* TA COULEUR : barre du haut, bandeau d'accueil et formules encadrées. Change seulement celle-ci. */
+  --texte-bandeau:#0a0f2c; /* texte sur ta couleur */
   --fond:#ffffff;      /* fond des pages */
-  --encre:#1b2350;     /* texte et bloc bleu foncé */
+  --encre:#1b2350;     /* texte et schémas */
   --doux:#565d85;      /* texte secondaire */
   --trait:#d5d8ea;     /* lignes fines */
   --pale:#f4f5fb;      /* fond gris clair */
-  --jaune:#1F8AE5;     /* bandeau et résultats encadrés */
+  --nuit:#1b2350;      /* bas de page, toujours foncé */
+  --resultat:color-mix(in srgb, var(--bandeau) 12%, var(--fond)); /* fond des formules : calculé tout seul */
+  --clair:color-mix(in srgb, var(--bandeau) 50%, white);          /* version claire sur fond foncé : calculée toute seule */
   --alerte:#ffe3c7;    /* encadré « Erreur classique » */
   --tension:#1f3fc4;   /* tensions, liens au survol */
   --courant:#c8143c;   /* courants */
   --chute:#a84f00;     /* chutes de tension */
   --puissance:#0a7a4b; /* puissances */
 }
+/* Thème sombre : bouton en haut de chaque page. L'impression reste toujours en clair. */
+@media screen{
+  :root[data-theme=sombre]{
+    color-scheme:dark;
+    --fond:#0f1531; --encre:#e8ebfb; --doux:#a9b0d8; --trait:#303a6c; --pale:#18204a; --nuit:#080c20;
+    --resultat:color-mix(in srgb, var(--bandeau) 20%, var(--fond));
+    --alerte:#4a2f14;
+    --tension:#83a6ff; --courant:#ff7d95; --chute:#f0a457; --puissance:#4cc894;
+  }
+  /* Schémas des cours dessinés avec des couleurs fixes */
+  [data-theme=sombre] svg [style*="stroke:#fff"]{stroke:var(--fond)!important}
+  [data-theme=sombre] svg [style*="fill:#fff"]{fill:var(--fond)!important}
+  [data-theme=sombre] svg [fill="#1f3fc4"]{fill:var(--tension)}
+  [data-theme=sombre] svg [fill="#c8143c"]{fill:var(--courant)}
+  [data-theme=sombre] svg [fill="#0a7a4b"]{fill:var(--puissance)}
+  [data-theme=sombre] svg [fill="#a84f00"]{fill:var(--chute)}
+  [data-theme=sombre] svg [stroke="#1f3fc4"]{stroke:var(--tension)}
+  [data-theme=sombre] svg [stroke="#c8143c"]{stroke:var(--courant)}
+  [data-theme=sombre] svg [stroke="#0a7a4b"]{stroke:var(--puissance)}
+  [data-theme=sombre] svg [stroke="#a84f00"]{stroke:var(--chute)}
+  [data-theme=sombre] svg [stroke="#d5d8ea"]{stroke:var(--trait)}
+  [data-theme=sombre] svg [stroke="#565d85"]{stroke:var(--doux)}
+  [data-theme=sombre] figure img{background:#fff}
+}
+
+/* En-tête commun à l'accueil, aux cours et aux outils */
+.site-haut{max-width:1240px;margin:0 auto;padding:12px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px}
+.site-marque{display:inline-flex;align-items:center;gap:12px;font-size:25px;font-weight:800;letter-spacing:-.02em;text-decoration:none;color:var(--encre);margin-right:auto}
+.site-marque svg{width:40px;height:40px;flex:none;transition:transform .5s}
+.site-marque:hover svg{transform:rotateY(180deg)}
+.site-liens{display:flex;align-items:center;gap:4px 22px;font-size:17px}
+.site-liens a{font-weight:600;text-decoration:none;color:var(--encre);padding:9px 0}
+.site-liens a:hover{color:var(--tension)}
+.site-theme{width:44px;height:44px;padding:10px;border:1px solid var(--trait);background:none;color:var(--encre);cursor:pointer;border-radius:50%}
+.site-theme:hover{border-color:var(--encre)}
+.site-theme svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.site-theme .plein{fill:currentColor}
+@media (prefers-reduced-motion:reduce){.site-marque svg{transition:none}}
+@media (max-width:480px){.site-haut{gap:8px}.site-marque{font-size:20px;gap:8px}.site-marque svg{width:32px;height:32px}.site-liens{gap:4px 12px;font-size:15px}}

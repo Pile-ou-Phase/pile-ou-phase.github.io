@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteurs en coupe : pôles, bobinages et rotor</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Moteurs en coupe : pôles, bobinages et rotor</h1>
+<p class="chapeau">Regarde tourner un moteur de l’intérieur. Change le nombre de paires de pôles : le bobinage se resserre, et le champ tourne moins vite pour la même fréquence.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Dessin simplifié : une encoche par pôle et par phase, lignes de champ sans l’effet du courant du rotor, mouvement ralenti 200 fois. Un point marque un courant qui sort du plan, une croix un courant qui entre. Rouge : pôle nord, bleu : pôle sud. Un glissement réel vaut quelques pour cent à charge nominale.</p></div>
+<div>$$\left\{\begin{aligned}n_s&=\frac{60\,f}{p}\\n&=(1-g)\,n_s\\f_{rotor}&=g\,f\end{aligned}\right.$$
+<p>Sur une machine à courant continu, le courant d’un conducteur du rotor change de signe $2p$ fois par tour. Le détail est dans les <a href="../#/matiere/machines-electriques">cours de machines électriques</a>.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil, PI = Math.PI, rad = PI / 180, RALENTI = 200;
+let te = 0, tr = 0; // angle électrique du champ et angle mécanique du rotor, en degrés
+const B = Banc({
+  reglages: [
+    { id: "type", nom: "Machine", val: "as", choix: [["as", "Asynchrone"], ["sy", "Synchrone"], ["cc", "Courant continu"]] },
+    { id: "p", nom: "Paires de pôles p", min: 1, max: 4, pas: 1, val: 2 },
+    { id: "f", nom: "Fréquence", min: 5, max: 100, pas: 1, val: 50, unite: "Hz" },
+    { id: "g", nom: "Glissement g", min: 0, max: 100, pas: 1, val: 15, unite: "%" },
+    { id: "ch", nom: "Charge (couple / couple maximal)", min: 0, max: 100, pas: 1, val: 50, unite: "%" },
+    { id: "n", nom: "Vitesse", min: 100, max: 3000, pas: 50, val: 1000, unite: "tr/min" },
+    { id: "sens", nom: "Sens de rotation", val: "d", choix: [["d", "Direct"], ["i", "Inverse"]] },
+    { id: "li", nom: "Lignes de champ", val: "oui", choix: [["oui", "Afficher"], ["non", "Masquer"]] }
+  ], maj,
+  anime(p, dt) {
+    const s = p.sens === "i" ? -1 : 1, we = s * 360 * p.f / RALENTI * dt;
+    if (p.type === "cc") tr += s * 6 * p.n / RALENTI * dt; else { te += we; if (p.type === "as") tr += we / p.p * (1 - p.g / 100); }
+    te %= 4320; tr %= 360; maj(p);
+  }
+});
+const sch = B.schema("-200 -200 400 400", "Coupe du moteur : stator, champ et rotor"); sch.svg.style.maxWidth = "520px";
+const gi = graphe({ titre: "", h: 200, nx: "", dec: 2, gx: [0, 90, 180, 270, 360].map(d => [d, d + "°"]) }), dit = B.dit();
+const mes = B.mesures([["pol", "Nombre de pôles"], ["ns", "Vitesse du champ"], ["n", "Vitesse du rotor"], ["fr", "Fréquence dans le rotor"], ["ec", "Retard par tour de champ"], ["d", "Angle interne (électrique)"]]);
+const col = document.createElement("div"); col.style.cssText = "display:grid;gap:22px;min-width:0"; col.append(mes.el, dit.el, gi.el); B.cote2(sch, col);
+const C = ["tension", "courant", "puissance"], xy = (r, a) => (r * Math.cos(a * rad)).toFixed(1) + " " + (-r * Math.sin(a * rad)).toFixed(1), rond = (r, a, k) => `cx="${(r * Math.cos(a * rad)).toFixed(1)}" cy="${(-r * Math.sin(a * rad)).toFixed(1)}" r="${k}"`;
+const secteur = (r0, r1, a, b, c, x = "") => { const g = b - a > 180 ? 1 : 0; return `<path class="f-${c}" ${x} d="M${xy(r1, a)}A${r1} ${r1} 0 ${g} 0 ${xy(r1, b)}L${xy(r0, b)}A${r0} ${r0} 0 ${g} 1 ${xy(r0, a)}Z"/>`; };
+// Conducteur vu en bout : point = courant qui sort, croix = courant qui entre
+const cond = (id, r, a, k, c) => `<g id="${id}" class="c-${c}"><circle class="f-fond" ${rond(r, a, k)}/><circle class="f-${c}" stroke="none" ${rond(r, a, k * .34)}/><path d="M${[45, 225, 135, 315].map((q, i) => { const X = r * Math.cos(a * rad) + k * .62 * Math.cos(q * rad), Y = -r * Math.sin(a * rad) - k * .62 * Math.sin(q * rad); return (i === 2 ? "M" : i ? "L" : "") + X.toFixed(1) + " " + Y.toFixed(1); }).join("")}"/></g>`;
+const allumer = (g, i) => { g.style.opacity = (.22 + .78 * Math.min(1, Math.abs(i))).toFixed(2); g.children[1].style.display = i > .04 ? "" : "none"; g.children[2].style.display = i < -.04 ? "" : "none"; };
+// Lignes de champ : du pôle nord du stator au pôle sud à travers le rotor, puis retour par la culasse. Nord du stator centré sur 180°/p, sud sur 0.
+function lignes(p, Ra, cc) {
+  let s = ""; const pas = 180 / p;
+  for (let k = 0; k < 2 * p; k++) { const b = (k + .5) * pas, nord = k % 2 ? -1 : 1; // côté du nord par rapport à la frontière b
+    (cc ? [.37, .44] : [.16, .3, .43]).forEach((q, j) => { const d = q * pas, a = b + nord * d, z = b - nord * d, rc = Ra * Math.max(.06, 1 - 1.25 * d * rad), ry = cc ? 175 + 8 * j : 154 + 13 * j, w = nord * Math.min(d * .5, 6);
+      s += cc ? `<path d="M${xy(ry, a - w)}Q${xy(ry, a)} ${xy(ry - 12, a)}L${xy(Ra, a)}C${xy(rc, a)} ${xy(rc, z)} ${xy(Ra, z)}L${xy(ry - 12, z)}Q${xy(ry, z)} ${xy(ry, z + w)}A${ry} ${ry} 0 0 ${nord > 0 ? 0 : 1} ${xy(ry, a - w)}"/>`
+        : `<path d="M${xy(Ra, a)}C${xy(rc, a)} ${xy(rc, z)} ${xy(Ra, z)}${Array.from({ length: 28 }, (_, i) => { const u = (i + 1) / 28; return "L" + xy(Ra + (ry - Ra) * Math.sin(PI * u) ** .55, z + (a - z) * u); }).join("")}"/>`;
+      if (j === (cc ? 0 : 1)) { const m = .125 * Ra * Math.cos(d * rad) * 2 + .75 * rc * Math.cos(d * rad), u = b - nord * 90, h = 6, X = m * Math.cos(b * rad), Y = -m * Math.sin(b * rad), ux = Math.cos(u * rad), uy = -Math.sin(u * rad); s += `<path class="f-doux" stroke="none" d="M${X + ux * h} ${Y + uy * h}L${X - ux * h - uy * h * .8} ${Y - uy * h + ux * h * .8}L${X - ux * h + uy * h * .8} ${Y - uy * h - ux * h * .8}Z"/>`; } }); }
+  return `<g class="c-doux" stroke-width="1.500" opacity=".75">${s}</g>`;
+}
+const NB = 28;
+function construire(p) {
+  const n = p.p, pas = 180 / n, li = p.li === "oui"; let s = "", champ = "", rotor = "";
+  s += `<circle class="f-pale" r="190"/>`;
+  if (p.type === "cc") {
+    // Stator : pôles saillants fixes, nord en 180°/p·(impair)
+    for (let k = 0; k < 2 * n; k++) { const a = k * pas, c = k % 2 ? "courant" : "tension", l = pas * .33, e = Math.min(l * .55, 24); s += secteur(118, 132, a - l, a + l, c, 'opacity=".85"') + secteur(132, 168, a - e, a + e, "trait"); }
+    s += `<circle r="168"/><circle class="f-fond" r="108"/>` + (li ? lignes(n, 110, true) : "");
+    rotor = ""; for (let k = 0; k < 24; k++) rotor += cond("r" + k, 95, k * 15, 8.5, "chute");
+    for (let k = 0; k < 24; k++) rotor += secteur(26, 42, k * 15 + 1.2, k * 15 + 13.8, "chute", 'opacity=".55"');
+    rotor += `<circle class="f-encre" r="12"/><circle ${rond(95, 0, 13)} stroke-width="2.600"/>`;
+    s += `<g id="rotor">${rotor}</g>`;
+    for (let k = 0; k < 2 * n; k++) { const a = (k + .5) * pas; s += `<path stroke-width="${n > 2 ? 9 : 12}" d="M${xy(47, a)}L${xy(60, a)}" stroke-linecap="butt"/>`; }
+  } else {
+    s += `<circle r="190"/>`;
+    // Champ tournant dans l'entrefer : rouge = nord du stator, bleu = sud
+    const N = 24 * n; for (let k = 0; k < N; k++) { const a = k * 360 / N, v = Math.cos(n * a * rad); champ += secteur(110, 122, a - 180 / N - .15, a + 180 / N + .15, v < 0 ? "courant" : "tension", `stroke="none" opacity="${(Math.abs(v) ** .8).toFixed(2)}"`); }
+    s += `<circle r="123"/><g id="champ">${li ? lignes(n, 110) : ""}${champ}</g>`;
+    for (let k = 0; k < 3; k++) for (let m = 0; m < n; m++) for (const e of [1, -1]) s += cond(`s${k}_${m}_${e}`, 140, (k * 120 + e * 90 + 360 * m) / n, n > 2 ? 10 : 12, C[k]);
+    if (p.type === "as") { rotor = `<circle r="106"/>`; for (let k = 0; k < NB; k++) rotor += cond("r" + k, 96, k * 360 / NB, 7, "chute"); rotor += `<circle ${rond(96, 0, 11)} stroke-width="2.600"/><path d="M${xy(16, 0)}L${xy(80, 0)}" stroke-width="4"/>`; }
+    else { rotor = `<circle r="92"/>`; for (let k = 0; k < 2 * n; k++) rotor += secteur(92, 107, k * pas - pas * .42, k * pas + pas * .42, k % 2 ? "tension" : "courant"); rotor += `<path d="M${xy(16, 0)}L${xy(60, 0)}" stroke-width="4"/>`; }
+    s += `<g id="rotor">${rotor}<circle class="f-encre" r="14"/></g>`;
+  }
+  let t = ""; for (let k = 0; k < 2 * n; k++) t += `<text class="mot etiq" id="e${k}" text-anchor="middle">${k % 2 ? "N" : "S"}</text>`;
+  if (p.type === "sy") for (let k = 0; k < 2 * n; k++) t += `<text class="mot etiq" id="a${k}" text-anchor="middle">${k % 2 ? "S" : "N"}</text>`;
+  sch.dessin(s + t);
+}
+let cle = "", T = Array.from({ length: 121 }, (_, k) => 3 * k);
+function maj(p) {
+  const cc = p.type === "cc", as = p.type === "as", sy = p.type === "sy", n = p.p, sens = p.sens === "i" ? -1 : 1;
+  B.montrer("f", !cc); B.montrer("g", as); B.montrer("ch", sy); B.montrer("n", cc);
+  const k0 = [p.type, n, p.li].join(), nouveau = k0 + p.sens; if (k0 !== cle.slice(0, -1)) construire(p);
+  const delta = Math.asin(p.ch / 100) / rad;
+  if (sy) tr = (te - sens * delta) / n;
+  const place = (id, r, a) => { const e = sch.$(id); e.setAttribute("x", (r * Math.cos(a * rad)).toFixed(1)); e.setAttribute("y", (-r * Math.sin(a * rad) + 6).toFixed(1)); };
+  sch.$("rotor").setAttribute("transform", `rotate(${(-tr).toFixed(2)})`);
+  const champ = a => Math.cos((n * a - (cc ? 0 : te)) * rad); // champ radial vers l'extérieur
+  for (let k = 0; k < 2 * n; k++) { place("e" + k, cc ? 150 : 176, (cc ? 0 : te / n) + k * 180 / n); if (sy) place("a" + k, 78, tr + k * 180 / n); }
+  if (cc) for (let k = 0; k < 24; k++) { const v = champ(k * 15 + tr); allumer(sch.$("r" + k), Math.abs(v) < .1 ? 0 : sens * Math.sign(v)); } // force = courant × champ : même signe pour tous les conducteurs
+  else {
+    sch.$("champ").setAttribute("transform", `rotate(${(-te / n).toFixed(2)})`);
+    for (let k = 0; k < 3; k++) { const i = Math.cos((te - k * 120) * rad); for (let m = 0; m < n; m++) for (const e of [1, -1]) allumer(sch.$(`s${k}_${m}_${e}`), i * e); }
+    if (as) for (let k = 0; k < NB; k++) allumer(sch.$("r" + k), sens * champ(k * 360 / NB + tr) * Math.min(1, p.g / 20));
+  }
+  if (nouveau !== cle) {
+    cle = nouveau;
+    if (cc) { gi.titre("Courant dans le conducteur entouré, sur un tour"); gi.maj({ x: [0, 360], y: [-1.3, 1.3], courbes: [{ x: T, y: T.map(a => Math.abs(champ(a)) < .1 ? 0 : sens * Math.sign(champ(a))), c: "chute" }] }); }
+    else { gi.titre("Courants du stator, sur une période"); gi.maj({ x: [0, 360], y: [-1.3, 1.3], courbes: [0, 1, 2].map(k => ({ x: T, y: T.map(a => Math.cos((a - k * 120) * rad)), c: C[k], nom: "i<sub>" + "abc"[k] + "</sub>" })) }); }
+  }
+  gi.curseur((((cc ? tr : te) % 360) + 360) % 360);
+  const ns = 60 * p.f / n, nr = cc ? p.n : as ? ns * (1 - p.g / 100) : ns, tm = v => nombre(v, 0) + " tr/min";
+  mes.maj({ pol: String(2 * n), ns: cc ? "0 tr/min" : tm(ns), n: tm(nr), fr: nombre(cc ? n * p.n / 60 : as ? p.g / 100 * p.f : 0, 1) + " Hz", ec: as ? nombre(3.6 * p.g, 0) + "°" : null, d: sy ? nombre(delta, 0) + "°" : null });
+  if (cc) dit.maj("Les pôles sont fixes. Le collecteur et les balais inversent le courant de chaque conducteur quand il change de pôle : la force pousse donc toujours dans le même sens.");
+  else if (as) dit.maj(p.g === 0 ? "Le rotor tourne aussi vite que le champ : les barres ne voient plus de variation, aucun courant n’est induit et le couple est <b>nul</b>." : p.g === 100 ? "Rotor à l’arrêt : le champ balaie les barres à pleine vitesse. C’est l’instant du <b>démarrage</b>." : `Le rotor prend du retard sur le champ. Ce <b>glissement</b> induit des courants dans les barres, et ces courants créent le couple.`, p.g === 0);
+  else dit.maj(p.ch === 100 ? "Angle interne de 90° : couple maximal. Un peu plus de charge et le rotor <b>décroche</b>." : p.ch === 0 ? "Sans charge, les aimants du rotor restent exactement face aux pôles opposés du champ." : "Les aimants suivent le champ à la <b>même vitesse</b>, avec un angle de retard constant qui grandit avec la charge.", p.ch === 100);
+}
+B.demarrer();
+</script>
+</body>
+</html>

@@ -1,18 +1,15 @@
 /* Page d'accueil : lit les dossiers du dépôt GitHub et construit le site. Rien à modifier ici pour changer le design ou les matières. */
+(async () => {
+for (const f of ["entete.js", "banc.js"]) await new Promise(ok => { const s = document.createElement("script"); s.src = "commun/" + f; s.onload = s.onerror = ok; document.head.append(s); });
 const { nom: NOM, matieres: MATIERES, types: TYPES, parcours: PARCOURS } = SITE;
 
-document.body.innerHTML = `<header>
-  <div class="large haut">
-    <a class="marque" href="#/"><span>${NOM}</span><span class="marque-sous">${SITE.sousTitre}</span></a>
-    <form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher un document" placeholder="Rechercher un document" autocomplete="off"></form>
-  </div>
-  <div class="bandeau"><nav class="large types" id="types" aria-label="Types de documents"></nav></div>
-</header>
+document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="types" aria-label="Types de documents"></nav></div>
 <main id="vue"></main>
 <footer class="pied"><div class="large pied-ligne">
   <span>${SITE.pied}</span>
   <a id="erreur" href="#/">Signaler une erreur</a>
 </div></footer>`;
+document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher un cours ou un outil" placeholder="Rechercher un cours ou un outil" autocomplete="off"></form>`));
 
 const ICONES = {
   circuit: "M8 14H16M32 14H41V36H29M23 36H8V14M16 8H32V20H16ZM29 28V44M23 32V40",
@@ -122,10 +119,12 @@ function trouverType(dossier, nom) {
   return dossier ? { nom: joli(dossier + ".x"), code: code(dossier) } : { nom: "Autres documents", code: "autres-documents" };
 }
 async function classer(fichiers) {
-  const liens = [];
+  const liens = [], nfc = x => x.normalize("NFC"), presents = new Set(fichiers.map(f => nfc(f[0])));
+  const caches = new Set((SITE.masquer || []).filter(m => typeof m === "string" || presents.has(nfc(m[1]))).map(m => nfc(typeof m === "string" ? m : m[0])));
   for (const [chemin, sha] of fichiers) {
     const s = chemin.split("/"), nom = s[s.length - 1], ext = nom.split(".").pop().toLowerCase();
-    if (s.some(x => /^[._]/.test(x)) || net(s[0]) === "commun") continue;
+    if (caches.has(nfc(chemin))) continue;
+    if (s.some(x => /^[._]/.test(x)) || ["commun", "outils"].includes(net(s[0]))) continue;
     if (s.slice(1, -1).some(x => /^(images?|img|assets|fonts|css|js)$|_(files|fichiers)$/i.test(x))) continue;
     if (s.length === 1 && /^(index|404)\.html?$/i.test(nom)) continue;
     const base = { matiere: s.length > 1 ? s[0] : "À classer", type: s.length > 2 ? s[1] : "", nom,
@@ -184,27 +183,45 @@ const messageVide = texte => el("p", { class: "vide" }, etat === "chargement" ? 
 
 function liste(ds, info) {
   const ul = el("ul", { class: "docs" });
-  for (const d of [...ds].sort((a, b) => compare(a.chapitre + a.titre, b.chapitre + b.titre)))
+  for (const d of [...ds].sort((a, b) => compare(a.chapitre + (a.fichier || a.titre), b.chapitre + (b.fichier || b.titre))))
     ul.append(el("li", {}, el("a", { href: d.lien }, el("span", { class: "doc-titre" }, d.titre), el("span", { class: "doc-info" }, [info && info(d), d.chapitre, d.format].filter(Boolean).join(", ")))));
   return ul;
 }
+function dessin(o) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+  s.setAttribute("viewBox", "0 0 138 60"); s.setAttribute("class", "trace"); s.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", o.trace); p.setAttribute("pathLength", "1"); s.append(p);
+  return s;
+}
+const grilleOutils = liste => el("div", { class: "outils" }, ...liste.map(o => el("a", { class: "outil-carte" + (o.vedette ? " vedette" : ""), href: "outils/" + o.fichier }, dessin(o), el("span", { class: "outil-nom" }, o.nom), el("span", { class: "outil-texte" }, o.texte))));
 function vueAccueil() {
   const f = document.createDocumentFragment();
-  const ol = el("ol");
-  PARCOURS.forEach((nom, i) => ol.append(el("li", {}, el("a", { href: "#/matiere/" + code(nom) }, el("span", { class: "rang" }, String(i + 1)), nom))));
-  f.append(el("section", { class: "large intro" },
+  const lu = garde.lire("reprendre"), reprendre = lu && lu.titre && /^\/(?!\/)/.test(lu.lien || "") ? lu : null;
+  f.append(el("section", { class: "intro" }, el("div", { class: "large intro-ligne" },
     el("div", { class: "intro-texte" }, el("h1", {}, SITE.titreAccueil),
-      el("p", { class: "chapeau" }, SITE.texteAccueil)),
-    el("nav", { class: "debut", "aria-label": "Parcours débutant" }, el("h2", {}, "Tu débutes ? Avance dans cet ordre"), ol)));
+      el("p", { class: "chapeau" }, SITE.texteAccueil),
+      el("p", { class: "actions" }, el("a", { class: "bouton", href: "#/matieres" }, "Choisir une matière"), el("a", { class: "bouton second", href: "#/outils" }, "Ouvrir les outils")),
+      reprendre ? el("p", { class: "reprendre" }, "Reprendre : ", el("a", { href: reprendre.lien }, reprendre.titre), reprendre.part > 2 ? `, lu à ${reprendre.part} %` : "") : null),
+    banc())));
+  const ol = el("ol");
+  PARCOURS.forEach((nom, i) => ol.append(el("li", {}, el("a", { href: "#/matiere/" + code(nom) }, el("span", { class: "rang" }, String(i + 1)), el("span", {}, nom)))));
+  f.append(el("nav", { class: "large parcours", "aria-label": "Parcours conseillé" }, el("h2", {}, "Parcours conseillé"), ol));
+  f.append(el("section", { class: "large groupe" }, el("h2", {}, "Outils interactifs"), el("p", { class: "groupe-texte" }, "Bouge un curseur, le schéma et les courbes répondent."), grilleOutils(SITE.outils)));
+  const mat = el("div", { id: "matieres", tabindex: "-1" });
   for (const g of groupes) {
     const t = el("div", { class: "tuiles" });
     for (const m of g.liste) {
       const n = docs.filter(d => d.matiere.code === m.code).length;
       t.append(el("a", { class: "tuile", href: "#/matiere/" + m.code }, icone(m.ic), el("span", { class: "tuile-texte" }, m.nom, n ? el("span", { class: "compte" }, nb(n)) : null)));
     }
-    f.append(el("section", { class: "large groupe" }, el("h2", {}, g.nom), t));
+    mat.append(el("section", { class: "large groupe rangee" }, el("h2", {}, g.nom), t));
   }
+  f.append(mat);
   return f;
+}
+function vueOutils() {
+  return el("div", { class: "large page-outils" }, el("p", { class: "fil" }, el("a", { href: "#/" }, "Accueil"), " / Outils interactifs"), el("h1", {}, "Outils interactifs"),
+    el("p", { class: "groupe-texte" }, "Chaque outil calcule le montage en direct : change un réglage et observe ce qui bouge."), grilleOutils(SITE.outils));
 }
 function cadre(cote, fil, titre, ic, corps) {
   return el("div", { class: "large page" },
@@ -221,7 +238,8 @@ function vueMatiere(c) {
   for (const d of ds) if (!ordre.some(t => t.code === d.type.code)) ordre.push(d.type);
   const blocs = ordre.map(t => [t, ds.filter(d => d.type.code === t.code)]).filter(x => x[1].length)
     .map(([t, x]) => el("section", { class: "bloc" }, el("h2", {}, t.nom), liste(x)));
-  return cadre(menu(c), m.nom, m.nom, m.ic, blocs.length ? blocs : [messageVide("Pas encore de document dans cette matière.")]);
+  const o = outilsDuCours(SITE, m.nom);
+  return cadre(menu(c), m.nom, m.nom, m.ic, [...(blocs.length ? blocs : [messageVide("Pas encore de document dans cette matière.")]), o.length ? el("section", { class: "bloc" }, el("h2", {}, "À manipuler"), grilleOutils(o)) : null].filter(Boolean));
 }
 function vueType(c) {
   const t = types.find(x => x.code === c);
@@ -236,20 +254,23 @@ function vueRecherche(q) {
   const ds = docs.filter(d => va([d.titre, d.matiere.nom, d.type.nom, d.chapitre].join(" "))), ms = toutes().filter(m => va(m.nom));
   const corps = [];
   if (ms.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Matières"), el("ul", { class: "docs" }, ...ms.map(m => el("li", {}, el("a", { href: "#/matiere/" + m.code }, el("span", { class: "doc-titre" }, m.nom)))))));
+  const os = SITE.outils.filter(o => va(o.nom + " " + o.texte));
+  if (os.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Outils interactifs"), grilleOutils(os)));
   if (ds.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Documents"), liste(ds, d => d.matiere.nom)));
   return cadre(menu(), "Recherche", "Recherche : " + q, null, corps.length ? corps : [messageVide("Rien trouvé. Essaie un mot plus court, par exemple « moteur » ou « réseau ».")]);
 }
 function afficher(haut) {
   let [, vue, arg] = decodeURIComponent(location.hash).split("/");
   arg = arg || "";
-  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
+  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "outils" ? vueOutils() : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
   $("vue").replaceChildren(c);
-  $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
+  $("types").replaceChildren(el("a", { href: "#/outils", "aria-current": vue === "outils" ? "page" : null }, "Outils interactifs"), ...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
   const h = $("vue").querySelector("h1").textContent;
-  document.title = vue ? h + ", " + NOM : NOM + ", " + SITE.sousTitre;
+  document.title = vue && vue !== "matieres" ? h + ", " + NOM : NOM + ", " + SITE.sousTitre;
   if (vue !== "recherche") $("q").value = "";
   else if (document.activeElement !== $("q")) $("q").value = arg;
   if (haut) scrollTo({ top: 0, behavior: "instant" });
+  if (haut && vue === "matieres") $("matieres").scrollIntoView();
 }
 $("q").addEventListener("input", e => {
   const v = e.target.value.replace(/\//g, " ").trim();
@@ -258,11 +279,12 @@ $("q").addEventListener("input", e => {
 });
 document.querySelector(".recherche").addEventListener("submit", e => e.preventDefault());
 addEventListener("hashchange", () => afficher(true));
+$("vue").addEventListener("click", e => { if (e.target.closest('a[href="#/matieres"]') && location.hash === "#/matieres") $("matieres").scrollIntoView(); });
 
 (async function () {
   const d = depot();
   if (!d) etat = "pret";
-  afficher(false);
+  afficher(true);
   if (!d) return;
   const gh = `https://github.com/${d.compte}/${d.nom}`;
   $("erreur").href = gh + "/issues";
@@ -270,4 +292,5 @@ addEventListener("hashchange", () => afficher(true));
   if (f) { await classer(f); etat = "pret"; } else etat = "erreur";
   afficher(false);
   if (f) { await lireTitres(); afficher(false); }
+})();
 })();

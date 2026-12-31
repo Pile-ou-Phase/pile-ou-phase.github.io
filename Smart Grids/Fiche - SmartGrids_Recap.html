@@ -6,7 +6,19 @@
 <title>Smart Grids : formules et points à savoir refaire</title>
 <link rel="stylesheet" href="https://pile-ou-phase.github.io/commun/fiche.css">
 <script src="https://pile-ou-phase.github.io/commun/fiche.js"></script>
-<script src="https://pile-ou-phase.github.io/commun/figures-smart-grids.js"></script>
+<script>
+/* Liste à cocher (gardée dans ce navigateur) */
+addEventListener("DOMContentLoaded",()=>{
+const $=i=>document.getElementById(i);
+const T=[['fresnel','Tracer le Fresnel de la ligne seule','ligne'],['p-geo','P par le Fresnel','ligne'],['p-cplx','P et Q par les complexes','ligne'],['q-geo','Q par la projection HA','ligne'],['dual','Tableau de dualité CSC / VSC','hvdc'],['cong','Congestion à trois nœuds','reseau'],['shunt','Fresnel shunt et θ = 4φ₁','shunt'],['serie','Fresnel série et P / (1 − k<sub>c</sub>)','serie'],['inertie','Dualité d\'inertie AC / DC','inertie'],['qsh','Les kvar du STATCOM','statcom'],['ratio','Le rapport tan²(θ/2)','compare'],['rc','Le RC sous forme d\'état','etat'],['hp','H(p) à partir de A, B, C','etat']],key='smartgrids-todo';
+const PAGES={"ligne": "Cours%20-%201%20Transit%20et%20limites%20du%20reseau.html", "reseau": "Cours%20-%201%20Transit%20et%20limites%20du%20reseau.html", "shunt": "Cours%20-%202%20FACTS%20shunt%20et%20serie.html", "serie": "Cours%20-%202%20FACTS%20shunt%20et%20serie.html", "statcom": "Cours%20-%202%20FACTS%20shunt%20et%20serie.html", "compare": "Cours%20-%202%20FACTS%20shunt%20et%20serie.html", "hvdc": "Cours%20-%203%20HVDC%20micro-reseaux%20et%20inertie.html", "inertie": "Cours%20-%203%20HVDC%20micro-reseaux%20et%20inertie.html", "etat": "Cours%20-%204%20Modele%20pour%20la%20commande.html"};
+let ok={};try{ok=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+if($('todo')){const th=($('todo').dataset.themes||'').split(' ').filter(Boolean),L=th.length?T.filter(x=>th.includes(x[2])):T;
+$('todo').innerHTML=L.map(([i,t,a])=>`<label for="t-${i}"><input type="checkbox" id="t-${i}" ${ok[i]?'checked':''}><span>${t}</span>${th.length?'':`<a href="${PAGES[a]}">revoir</a>`}</label>`).join('');
+const cnt=()=>$('cnt').textContent=`${L.filter(([i])=>ok[i]).length} sur ${L.length}.`;cnt();
+$('todo').addEventListener('change',e=>{ok[e.target.id.slice(2)]=e.target.checked;cnt();try{localStorage.setItem(key,JSON.stringify(ok))}catch(x){}})}
+});
+</script>
 </head>
 <body>
 <main>
