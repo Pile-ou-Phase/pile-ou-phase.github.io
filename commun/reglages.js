@@ -13,6 +13,7 @@ window.SITE = {
     { groupe: "Les bases", liste: [
       ["Électrocinétique", "circuit"],
       ["Physique et électromagnétisme", "aimant"],
+      ["Chimie", "fiole"],
       ["Mathématiques", "maths"],
       ["Électronique analogique et signaux", "ampli"],
       ["Instrumentation physique", "cadran"],
