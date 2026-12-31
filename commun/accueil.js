@@ -9,7 +9,7 @@ document.body.innerHTML = `<div class="bandeau"><nav class="large types" id="typ
   <span>${SITE.pied}</span>
   <a id="erreur" href="#/">Signaler une erreur</a>
 </div></footer>`;
-document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher un cours ou un outil" placeholder="Rechercher un cours ou un outil" autocomplete="off"></form>`));
+document.body.prepend(enTete(SITE, new URL("./", location.href.split(/[?#]/)[0]), `<form class="recherche" role="search"><input id="q" type="search" aria-label="Rechercher un cours" placeholder="Rechercher un cours" autocomplete="off"></form>`));
 
 const ICONES = {
   circuit: "M8 14H16M32 14H41V36H29M23 36H8V14M16 8H32V20H16ZM29 28V44M23 32V40",
@@ -187,13 +187,6 @@ function liste(ds, info) {
     ul.append(el("li", {}, el("a", { href: d.lien }, el("span", { class: "doc-titre" }, d.titre), el("span", { class: "doc-info" }, [info && info(d), d.chapitre, d.format].filter(Boolean).join(", ")))));
   return ul;
 }
-function dessin(o) {
-  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
-  s.setAttribute("viewBox", "0 0 138 60"); s.setAttribute("class", "trace"); s.setAttribute("aria-hidden", "true");
-  p.setAttribute("d", o.trace); p.setAttribute("pathLength", "1"); s.append(p);
-  return s;
-}
-const grilleOutils = liste => el("div", { class: "outils" }, ...liste.map(o => el("a", { class: "outil-carte" + (o.vedette ? " vedette" : ""), href: "outils/" + o.fichier }, dessin(o), el("span", { class: "outil-nom" }, o.nom), el("span", { class: "outil-texte" }, o.texte))));
 function vueAccueil() {
   const f = document.createDocumentFragment();
   const lu = garde.lire("reprendre"), cle = l => { try { return decodeURIComponent(new URL(l, location.href).pathname).normalize("NFC"); } catch { return ""; } };
@@ -202,13 +195,12 @@ function vueAccueil() {
   f.append(el("section", { class: "intro" }, el("div", { class: "large intro-ligne" },
     el("div", { class: "intro-texte" }, el("h1", {}, SITE.titreAccueil),
       el("p", { class: "chapeau" }, SITE.texteAccueil),
-      el("p", { class: "actions" }, el("a", { class: "bouton", href: "#/matieres" }, "Choisir une matière"), el("a", { class: "bouton second", href: "#/outils" }, "Ouvrir les outils")),
+      el("p", { class: "actions" }, el("a", { class: "bouton", href: "#/matieres" }, "Choisir une matière")),
       reprendre ? el("p", { class: "reprendre" }, "Reprendre : ", el("a", { href: reprendre.lien }, reprendre.titre), reprendre.part > 2 ? `, lu à ${reprendre.part} %` : "") : null),
     banc())));
   const ol = el("ol");
   PARCOURS.forEach((nom, i) => ol.append(el("li", {}, el("a", { href: "#/matiere/" + code(nom) }, el("span", { class: "rang" }, String(i + 1)), el("span", {}, nom)))));
   f.append(el("nav", { class: "large parcours", "aria-label": "Parcours conseillé" }, el("h2", {}, "Parcours conseillé"), ol));
-  f.append(el("section", { class: "large groupe" }, el("h2", {}, "Outils interactifs"), el("p", { class: "groupe-texte" }, "Bouge un curseur, le schéma et les courbes répondent."), grilleOutils(SITE.outils)));
   const mat = el("div", { id: "matieres", tabindex: "-1" });
   for (const g of groupes) {
     const t = el("div", { class: "tuiles" });
@@ -220,10 +212,6 @@ function vueAccueil() {
   }
   f.append(mat);
   return f;
-}
-function vueOutils() {
-  return el("div", { class: "large page-outils" }, el("p", { class: "fil" }, el("a", { href: "#/" }, "Accueil"), " / Outils interactifs"), el("h1", {}, "Outils interactifs"),
-    el("p", { class: "groupe-texte" }, "Chaque outil calcule le montage en direct : change un réglage et observe ce qui bouge."), grilleOutils(SITE.outils));
 }
 function cadre(cote, fil, titre, ic, corps) {
   return el("div", { class: "large page" },
@@ -240,8 +228,7 @@ function vueMatiere(c) {
   for (const d of ds) if (!ordre.some(t => t.code === d.type.code)) ordre.push(d.type);
   const blocs = ordre.map(t => [t, ds.filter(d => d.type.code === t.code)]).filter(x => x[1].length)
     .map(([t, x]) => el("section", { class: "bloc" }, el("h2", {}, t.nom), liste(x)));
-  const o = outilsDuCours(SITE, m.nom);
-  return cadre(menu(c), m.nom, m.nom, m.ic, [...(blocs.length ? blocs : [messageVide("Pas encore de document dans cette matière.")]), o.length ? el("section", { class: "bloc" }, el("h2", {}, "À manipuler"), grilleOutils(o)) : null].filter(Boolean));
+  return cadre(menu(c), m.nom, m.nom, m.ic, blocs.length ? blocs : [messageVide("Pas encore de document dans cette matière.")]);
 }
 function vueType(c) {
   const t = types.find(x => x.code === c);
@@ -256,17 +243,15 @@ function vueRecherche(q) {
   const ds = docs.filter(d => va([d.titre, d.matiere.nom, d.type.nom, d.chapitre].join(" "))), ms = toutes().filter(m => va(m.nom));
   const corps = [];
   if (ms.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Matières"), el("ul", { class: "docs" }, ...ms.map(m => el("li", {}, el("a", { href: "#/matiere/" + m.code }, el("span", { class: "doc-titre" }, m.nom)))))));
-  const os = SITE.outils.filter(o => va(o.nom + " " + o.texte));
-  if (os.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Outils interactifs"), grilleOutils(os)));
   if (ds.length) corps.push(el("section", { class: "bloc" }, el("h2", {}, "Documents"), liste(ds, d => d.matiere.nom)));
   return cadre(menu(), "Recherche", "Recherche : " + q, null, corps.length ? corps : [messageVide("Rien trouvé. Essaie un mot plus court, par exemple « moteur » ou « réseau ».")]);
 }
 function afficher(haut) {
   let [, vue, arg] = decodeURIComponent(location.hash).split("/");
   arg = arg || "";
-  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "outils" ? vueOutils() : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
+  const c = vue === "matiere" ? vueMatiere(arg) : vue === "type" ? vueType(arg) : vue === "recherche" && arg ? vueRecherche(arg) : vueAccueil();
   $("vue").replaceChildren(c);
-  $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)), el("a", { href: "#/outils", "aria-current": vue === "outils" ? "page" : null }, "Outils"));
+  $("types").replaceChildren(...types.map(t => el("a", { href: "#/type/" + t.code, "aria-current": vue === "type" && arg === t.code ? "page" : null }, t.nom)));
   const h = $("vue").querySelector("h1").textContent;
   document.title = vue && vue !== "matieres" ? h + ", " + NOM : NOM + ", " + SITE.sousTitre;
   if (vue !== "recherche") $("q").value = "";

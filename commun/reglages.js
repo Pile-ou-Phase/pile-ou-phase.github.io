@@ -5,7 +5,7 @@ window.SITE = {
   sousTitre: "génie électrique",
   pied: "Consultation libre. Reproduction interdite sans mon accord.",
   titreAccueil: "Apprendre le génie électrique",
-  texteAccueil: "Des cours rangés par matière et des bancs d’essai à manipuler, de la loi des mailles à la commande des moteurs.",
+  texteAccueil: "Des cours rangés par matière, avec des schémas à manipuler, de la loi des mailles à la commande des moteurs.",
 
   // Une matière = un dossier du même nom sur GitHub, suivi du nom de son icône (liste dans accueil.js).
   // Pour en ajouter une : copie une ligne, ou crée simplement le dossier (il apparaîtra dans « Autres »).
@@ -53,35 +53,42 @@ window.SITE = {
   // Parcours conseillé, sur l'accueil
   parcours: ["Électrocinétique", "Physique et électromagnétisme", "Machines électriques", "Électronique de puissance", "Distribution électrique"],
 
-  // Outils interactifs (dossier « outils »). « cours » : matières où l'outil est proposé, avec si besoin
-  // des mots du nom de fichier (« Matière|mot|mot ») pour ne le proposer que dans certains cours.
+  // Outils interactifs : chacun est glissé dans un cours, à la fin de la section où la notion est expliquée.
+  // fichier : page du dossier « outils ». cours : « Matière/début du nom du fichier ». apres : titre de la section (h2 ou h3).
+  // En option : nom et texte (sinon ceux de l'outil), fixe : réglages imposés et cachés, depart : réglages de départ.
   outils: [
-    { fichier: "moteurs-en-coupe.html", nom: "Moteurs en coupe", texte: "Asynchrone, synchrone ou continu : pôles, bobinages, champ et rotor en mouvement, avec 1 à 4 paires de pôles.", vedette: true, trace: "M39 30A30 30 0 1 1 99 30A30 30 0 1 1 39 30M52 30A17 17 0 1 1 86 30A17 17 0 1 1 52 30M69 30L79 20M69 0V7M69 53V60M39 30H46M92 30H99M48 9L53 14M85 46L90 51M90 9L85 14M53 46L48 51",
-      cours: ["Machines électriques|continu|tournant|asynchrone|synchrone"] },
-    { fichier: "redresseurs.html", nom: "Redresseurs", texte: "Diodes ou thyristors, monophasé ou triphasé : règle l’angle de retard et regarde la tension redressée.", trace: "M4 40Q17 -18 30 40Q43 -18 56 40Q69 -18 82 40Q95 -18 108 40Q121 -18 134 40",
-      cours: ["Électronique de puissance|redresseur"] },
-    { fichier: "hacheurs.html", nom: "Hacheurs", texte: "Abaisseur, élévateur, inverseur : rapport cyclique, ondulation et conduction discontinue.", trace: "M4 48L30 12L56 48L82 12L108 48L134 12",
-      cours: ["Électronique de puissance|hacheur"] },
-    { fichier: "pertes.html", nom: "Pertes et échauffement", texte: "Conduction, commutation et dissipateur : jusqu’où monter en fréquence sans griller la puce.", trace: "M4 54H34L52 8L70 54H92L108 14L122 44Q128 53 134 54",
-      cours: ["Électronique de puissance|composant|hacheur", "Thermique"] },
-    { fichier: "onduleur-mli.html", nom: "Onduleur MLI", texte: "Porteuse, références, tension découpée, courant et spectre, du pont en H au triphasé.", trace: "M4 48V12H12V48H20V12H36V48H42V12H66V48H72V12H86V48H98V12H102V48H124V12H128V48H134",
-      cours: ["Électronique de puissance|onduleur", "Machines électriques|commande"] },
-    { fichier: "vecteur-espace.html", nom: "Vecteur d’espace, Clarke et Park", texte: "Trois grandeurs alternatives deviennent un seul vecteur, puis deux constantes.", trace: "M69 6L93 18V42L69 54L45 42V18ZM69 30L88 21M69 30H112M69 30V2",
-      cours: ["Électronique de puissance|onduleur", "Machines électriques|commande"] },
-    { fichier: "champ-tournant.html", nom: "Champ tournant", texte: "Trois bobines fixes, trois courants décalés, un champ qui tourne.", trace: "M43 30A26 26 0 1 1 69 56M69 30L87 12M62 50L69 56L62 62M69 30V34",
-      cours: ["Machines électriques|tournant|asynchrone|synchrone"] },
-    { fichier: "moteur-continu.html", nom: "Moteur à courant continu", texte: "Hacheur quatre quadrants, couple, vitesse, freinage et inversion du sens de marche.", trace: "M69 4V56M8 30H130M20 10L118 50M20 20L118 60",
-      cours: ["Machines électriques|continu", "Dimensionnement motorisation"] },
-    { fichier: "moteur-asynchrone.html", nom: "Moteur asynchrone et loi U/f", texte: "La caractéristique de couple se déplace avec la fréquence, et la charge suit.", trace: "M8 44C40 40 78 18 92 8C100 4 104 20 108 54M8 52C60 42 96 30 132 14",
-      cours: ["Machines électriques|asynchrone|commande|tournant", "Dimensionnement motorisation"] },
-    { fichier: "moteur-synchrone.html", nom: "Moteur synchrone", texte: "Diagramme de Fresnel, angle interne, décrochage, puis pilotage en courants d et q.", trace: "M14 50H120M14 50L96 14L120 50M112 45L120 50L112 55M86 14L96 14L90 22",
-      cours: ["Machines électriques|synchrone|commande|tournant"] },
-    { fichier: "regulation.html", nom: "Régulation de vitesse", texte: "Boucles de courant et de vitesse : règle le correcteur, limite le courant, charge le moteur.", trace: "M4 54H16C28 54 30 6 46 8C60 10 58 24 72 22C84 20 86 18 134 18M4 18H134",
-      cours: ["Automatique et régulation|asservissement|correcteur", "Machines électriques|commande|continu", "Dimensionnement motorisation"] },
-    { fichier: "regime-sinusoidal.html", nom: "Circuit RLC en sinusoïdal", texte: "Impédance, déphasage, résonance et diagramme de Fresnel d’un même coup d’œil.", trace: "M4 30Q20 -22 36 30T68 30T100 30T132 30M12 30Q28 2 44 30T76 30T108 30T134 38",
-      cours: ["Électrocinétique|sinusoidal"] },
-    { fichier: "fourier.html", nom: "Harmoniques de Fourier", texte: "Ajoute les harmoniques un par un, puis filtre pour ne garder que l’utile.", trace: "M4 30L10 10Q16 18 22 11T34 11T46 11T58 11L70 30L76 50Q82 42 88 49T100 49T112 49T124 49L134 30",
-      cours: ["Mathématiques|fourier", "Électronique analogique et signaux|signaux"] }
+    { fichier: "regime-sinusoidal.html", cours: "Électrocinétique/Cours - 3", apres: "Résonance du circuit RLC série" },
+    { fichier: "fourier.html", cours: "Mathématiques/Cours - 4", apres: "Séries de Fourier" },
+
+    { fichier: "pertes.html", cours: "Électronique de puissance/Cours - 1", apres: "Les composants" },
+    { fichier: "redresseurs.html", cours: "Électronique de puissance/Cours - 1", apres: "Redresseurs commandés à thyristors" },
+    { fichier: "hacheurs.html", cours: "Électronique de puissance/Cours - 2", apres: "Le hacheur série (Buck)", fixe: { montage: "buck" },
+      nom: "Hacheur abaisseur", texte: "Règle le rapport cyclique et les composants. Le curseur sur les courbes montre qui conduit, et la courbe de gain indique si la conduction est continue." },
+    { fichier: "hacheurs.html", cours: "Électronique de puissance/Cours - 2", apres: "Les hacheurs élévateur et inverseur", depart: { montage: "boost" },
+      nom: "Hacheurs élévateur et inverseur", texte: "Change de montage et compare : la tension de sortie peut dépasser l’entrée, ou changer de signe." },
+    { fichier: "onduleur-mli.html", cours: "Électronique de puissance/Cours - 3", apres: "Onduleur triphasé" },
+    { fichier: "vecteur-espace.html", cours: "Électronique de puissance/Cours - 3", apres: "Onduleur triphasé", fixe: { vue: "mli" },
+      nom: "MLI vectorielle", texte: "Déplace le vecteur de tension demandé dans l’hexagone et regarde combien de temps chaque état de l’onduleur est appliqué." },
+
+    { fichier: "moteurs-en-coupe.html", cours: "Machines électriques/Cours - 2", apres: "Constitution et principe", fixe: { type: "cc" },
+      nom: "Machine à courant continu en coupe", texte: "Regarde tourner la machine de l’intérieur et change le nombre de paires de pôles : le collecteur inverse le courant de chaque conducteur quand il change de pôle." },
+    { fichier: "moteur-continu.html", cours: "Machines électriques/Cours - 2", apres: "Variation de vitesse et quadrants" },
+    { fichier: "regulation.html", cours: "Machines électriques/Cours - 2", apres: "Boucle de vitesse" },
+    { fichier: "champ-tournant.html", cours: "Machines électriques/Cours - 3", apres: "Le champ tournant" },
+    { fichier: "moteurs-en-coupe.html", cours: "Machines électriques/Cours - 3", apres: "La machine asynchrone : constitution et glissement", fixe: { type: "as" },
+      nom: "Machine asynchrone en coupe", texte: "Change le nombre de paires de pôles et le glissement : le champ avance, le rotor le suit avec un peu de retard." },
+    { fichier: "moteur-asynchrone.html", cours: "Machines électriques/Cours - 3", apres: "Schéma équivalent, puissances et couple", fixe: { mode: "res" },
+      nom: "Couple du moteur asynchrone sur le réseau", texte: "Change la tension et la résistance du rotor : le couple maximal suit le carré de la tension, et la résistance le déplace sans changer sa valeur." },
+    { fichier: "moteurs-en-coupe.html", cours: "Machines électriques/Cours - 4", apres: "Constitution et force électromotrice", fixe: { type: "sy" },
+      nom: "Machine synchrone en coupe", texte: "Change le nombre de paires de pôles et la charge : le rotor tourne exactement à la vitesse du champ, décalé d’un angle qui grandit avec le couple." },
+    { fichier: "moteur-synchrone.html", cours: "Machines électriques/Cours - 4", apres: "Puissance active, puissance réactive et stabilité", fixe: { vue: "res" },
+      nom: "Machine synchrone sur le réseau", texte: "L’angle interne fixe le couple et peut décrocher, l’excitation règle la puissance réactive." },
+    { fichier: "moteur-asynchrone.html", cours: "Machines électriques/Cours - 5", apres: "Les zones de fonctionnement", fixe: { mode: "uf" },
+      nom: "Moteur asynchrone et loi U/f" },
+    { fichier: "vecteur-espace.html", cours: "Machines électriques/Cours - 5", apres: "Du triphasé au continu : Clarke et Park", fixe: { vue: "park" },
+      nom: "Clarke et Park" },
+    { fichier: "moteur-synchrone.html", cours: "Machines électriques/Cours - 5", apres: "Choisir $i_d$ et $i_q$", fixe: { vue: "auto" },
+      nom: "Moteur synchrone autopiloté", texte: "Règle directement les deux courants utiles, i<sub>d</sub> et i<sub>q</sub>, et regarde le couple, la tension et la limite de vitesse." }
   ],
 
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).

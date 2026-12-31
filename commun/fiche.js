@@ -28,7 +28,6 @@
       if (matiere && type && matiere !== "outils") fil.append(" / " + type);
     }
     const outil = document.documentElement.classList.contains("outil");
-    if (outil) fil.append(" / ", el("a", { href: racine + "#/outils" }, "Outils interactifs"));
     document.body.prepend(
       enTete(SITE, racine),
       el("div", { className: "site-fil", role: "navigation", ariaLabel: "Fil d'Ariane" }, fil));
@@ -40,13 +39,46 @@
     if (titres.length > 1 && !(importee && main.querySelector("nav"))) {
       const s = el("div", { className: "sommaire", role: "navigation", ariaLabel: "Sommaire" }, el("b", {}, "Sommaire"));
       for (const h of titres) { h.id = h.id || code(h.textContent); s.append(el("a", { href: "#" + h.id }, h.textContent)); }
-      const chemin = decodeURIComponent(page.pathname.slice(racine.pathname.length)).split("/"), o = outilsDuCours(SITE, chemin[0], chemin[chemin.length - 1]);
-      if (o.length) s.append(el("div", { className: "manip" }, el("b", {}, "À manipuler"), ...o.map(x => { const a = el("a", { href: racine + "outils/" + x.fichier }); a.innerHTML = `<svg viewBox="0 0 138 60" aria-hidden="true"><path d="${x.trace}"/></svg>`; a.append(el("span", {}, x.nom)); return a; })));
       if (!outil) cadre.append(s);
       if (!importee && !outil) suivre(s, titres);
     }
     cadre.append(main);
+    if (!importee && !outil) placer(SITE, main, decodeURIComponent(page.pathname.slice(racine.pathname.length)));
     document.body.append(el("div", { className: "site-pied", role: "contentinfo" }, el("div", {}, SITE.pied)));
+  }
+  // Outils interactifs : une place vide à la fin de la section choisie dans reglages.js, remplie par outils()
+  const places = [];
+  function placer(SITE, main, chemin) {
+    const c = code(chemin), titres = [...main.querySelectorAll(":scope > h2, :scope > h3")];
+    for (const o of SITE.outils || []) {
+      if (!o.apres || !(c + "-").startsWith(code(o.cours) + "-")) continue;
+      const i = titres.findIndex(h => code(h.textContent) === code(o.apres));
+      if (i < 0) console.warn("Outil sans section : " + o.fichier + ", « " + o.apres + " »");
+      const s = el("section", { className: "outil-ici" }), suite = (i >= 0 && titres[i + 1]) || main.querySelector(":scope > .suite");
+      suite ? suite.before(s) : main.append(s);
+      places.push([o, s]);
+    }
+  }
+  async function outils(pret) {
+    if (!places.length) return;
+    document.head.append(el("link", { rel: "stylesheet", href: racine + "commun/outils.css" }));
+    await charger(racine + "commun/outils.js");
+    await Promise.all(places.map(async ([o, s]) => {
+      try {
+        const r = await fetch(racine + "outils/" + o.fichier);
+        if (!r.ok) throw r.status;
+        const d = new DOMParser().parseFromString(await r.text(), "text/html"), t = (nom, x, html) => { const e = el(nom, x || {}); e.innerHTML = html; return e; };
+        const hote = el("div"), modele = d.querySelector(".modele"), titre = modele.querySelector("h2");
+        s.append(t("h3", {}, "À manipuler : " + (o.nom || d.querySelector("h1").innerHTML)), t("p", {}, o.texte || d.querySelector(".chapeau").innerHTML), hote);
+        titre.remove();
+        s.append(t("details", {}, "<summary>" + titre.innerHTML + "</summary>" + modele.innerHTML));
+        new Function("Outil", d.querySelector("body script:not([src])").textContent)(Outil.dans({ hote, fixe: o.fixe, depart: o.depart }));
+        pret.then(() => window.renderMathInElement && rendre(s));
+      } catch (e) { console.warn("Outil non chargé : " + o.fichier, e); s.remove(); }
+    }));
+    // Les outils ont décalé la page : on revient à la section demandée dans l'adresse
+    const cible = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (cible) cible.scrollIntoView({ behavior: "instant" });
   }
   // Avancement dans la page, section en cours, et dernier cours ouvert (gardé dans ce navigateur, pour « Reprendre »)
   function suivre(s, titres) {
@@ -69,7 +101,10 @@
   async function formules() {
     await charger(KATEX + "katex.min.js");
     await charger(KATEX + "contrib/auto-render.min.js");
-    renderMathInElement(document.body, {
+    rendre(document.body);
+  }
+  function rendre(e) {
+    renderMathInElement(e, {
       delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }],
       macros: { "\\tension": "\\htmlClass{tension}{#1}", "\\courant": "\\htmlClass{courant}{#1}", "\\chute": "\\htmlClass{chute}{#1}" },
       trust: true, strict: false, throwOnError: false
@@ -98,7 +133,7 @@
     if (!window.SITE) await charger(racine + "commun/reglages.js");
     if (!window.enTete) await charger(racine + "commun/entete.js");
     habiller();
-    if (importee) adapter(); else formules().catch(() => {});
+    if (importee) adapter(); else outils(formules().catch(() => {}));
   }
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", demarrer) : demarrer();
   // À l'impression, les corrections s'ouvrent

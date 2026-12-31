@@ -79,15 +79,18 @@
   const indice = (a, b) => `${a}<tspan font-size=".7em" dy="4">${b}</tspan>`;
 
   /* Banc : conf = { reglages:[…], maj(p), anime(p, dt) }. Réglages gardés dans l'adresse (#alpha=0.6), pour y arriver tout réglé depuis un cours. */
-  function Banc(conf) {
-    const hote = document.getElementById("banc"), cote = html("form", "banc-reglages"), scene = html("div", "banc-scene"), p = {}, ctl = {};
+  function Banc(conf, ici) {
+    // ici : outil glissé dans un cours { hote, fixe, depart }. Les réglages ne vont alors pas dans l'adresse du cours.
+    const fixe = ici && ici.fixe || {}, impose = { ...(ici && ici.depart), ...fixe };
+    for (const r of conf.reglages) if (r.id in impose) r.val = impose[r.id];
+    const hote = ici ? ici.hote : document.getElementById("banc"), cote = html("form", "banc-reglages"), scene = html("div", "banc-scene"), p = {}, ctl = {};
     hote.className = "banc"; cote.setAttribute("aria-label", "Réglages"); cote.addEventListener("submit", e => e.preventDefault());
     hote.append(cote, scene);
-    const adr = new URLSearchParams(location.hash.slice(1));
+    const adr = new URLSearchParams(ici ? "" : location.hash.slice(1));
     let attente = 0, pret = false;
     const demander = () => { if (!attente && pret) attente = requestAnimationFrame(() => { attente = 0; conf.maj(p); }); };
     let garde = 0;
-    const retenir = () => { clearTimeout(garde); garde = setTimeout(() => { const a = new URLSearchParams(); for (const k in ctl) if (p[k] !== ctl[k].r.val) a.set(k, p[k]); try { history.replaceState(null, "", "#" + a); } catch {} }, 400); };
+    const retenir = () => { if (ici) return; clearTimeout(garde); garde = setTimeout(() => { const a = new URLSearchParams(); for (const k in ctl) if (p[k] !== ctl[k].r.val) a.set(k, p[k]); try { history.replaceState(null, "", "#" + a); } catch {} }, 400); };
     for (const r of conf.reglages) {
       let regler, bloc;
       if (r.choix) {
@@ -102,14 +105,14 @@
         i.addEventListener("input", () => { p[r.id] = +i.value; ecrire(); retenir(); demander(); });
         const v = parseFloat(adr.get(r.id)); regler(isFinite(v) ? v : r.val);
       }
-      ctl[r.id] = { r, regler, bloc }; cote.append(bloc);
+      ctl[r.id] = { r, regler, bloc }; cote.append(bloc); bloc.hidden = r.id in fixe;
     }
     const actions = html("div", "banc-actions"); cote.append(actions);
     const bouton = (nom, f) => { const b = html("button", "", nom); b.type = "button"; b.onclick = () => f(b); actions.append(b); return b; };
     const B = {
       p, scene, demander, bouton,
       regler(id, v) { ctl[id].regler(v); demander(); },
-      montrer(id, oui) { ctl[id].bloc.hidden = !oui; },
+      montrer(id, oui) { ctl[id].bloc.hidden = !oui || id in fixe; },
       ajouter(...e) { for (const x of e) scene.append(x.el || x); return e[0]; },
       cote2(...e) { const d = html("div", "vues2"); d.append(...e.map(x => x.el || x)); scene.append(d); },
       schema(vb, nom, contenu = "") { const f = html("figure", "vue"), s = sv("svg", { class: "sch", viewBox: vb, role: "img", "aria-label": nom }); s.innerHTML = contenu; f.append(s); return { el: f, svg: s, dessin(x) { s.innerHTML = x; }, $: i => s.querySelector("#" + i), allume(ids) { s.querySelectorAll("[id^=k_]").forEach(g => { const a = ids.includes(g.id.slice(2)); g.classList.toggle("actif", a); g.classList.toggle("repos", !a); }); } }; },
@@ -126,11 +129,11 @@
       }
     };
     bouton("Réglages de départ", () => { for (const k in ctl) { ctl[k].regler(ctl[k].r.val); ctl[k].r.change && ctl[k].r.change(ctl[k].r.val, p); } conf.depart && conf.depart(p); retenir(); demander(); });
-    addEventListener("hashchange", () => { const a = new URLSearchParams(location.hash.slice(1)); for (const k in ctl) if (a.has(k)) { const r = ctl[k].r, v = a.get(k); ctl[k].regler(r.choix ? (r.choix.some(c => c[0] === v) ? v : r.val) : isFinite(+v) ? +v : r.val); } demander(); });
+    if (!ici) addEventListener("hashchange", () => { const a = new URLSearchParams(location.hash.slice(1)); for (const k in ctl) if (a.has(k)) { const r = ctl[k].r, v = a.get(k); ctl[k].regler(r.choix ? (r.choix.some(c => c[0] === v) ? v : r.val) : isFinite(+v) ? +v : r.val); } demander(); });
     return B;
   }
   // Harmoniques d'un signal échantillonné sur une période : amplitudes des rangs 0 à n
   function harmoniques(y, n) { const N = y.length, a = []; for (let k = 0; k <= n; k++) { let c = 0, s = 0; for (let i = 0; i < N; i++) { const t = 2 * Math.PI * k * (i + .5) / N; c += y[i] * Math.cos(t); s += y[i] * Math.sin(t); } a.push(k ? 2 * Math.hypot(c, s) / N : c / N); } return a; }
   const moyenne = y => y.reduce((a, b) => a + b, 0) / y.length, efficace = y => Math.sqrt(y.reduce((a, b) => a + b * b, 0) / y.length);
-  window.Outil = { Banc, graphe, symbole, indice, fleche, nombre, borne, harmoniques, moyenne, efficace };
+  window.Outil = { Banc, dans: ici => ({ ...window.Outil, Banc: conf => Banc(conf, ici) }), graphe, symbole, indice, fleche, nombre, borne, harmoniques, moyenne, efficace };
 })();
