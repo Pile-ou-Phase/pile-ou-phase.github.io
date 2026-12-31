@@ -39,6 +39,7 @@ window.SITE = {
       ["Enjeux des transitions écologiques", "feuille"]
     ]},
     { groupe: "Sciences de l'ingénieur", liste: [
+      ["Bâtiment", "maison"],
       ["Thermique", "thermo"],
       ["RDM", "poutre"],
       ["Matériaux", "cristal"],
@@ -146,7 +147,19 @@ window.SITE = {
     ["ladder", "langage à contacts"],
     ["RTOS", "noyau temps réel"],
     ["PCB", "circuit imprimé"],
-    ["véhicule électrique", "voiture électrique", "BEV"]
+    ["véhicule électrique", "voiture électrique", "BEV"],
+    ["SLT", "schéma des liaisons à la terre", "régime de neutre"],
+    ["AGCP", "disjoncteur de branchement"],
+    ["IRVE", "borne de recharge", "recharge des véhicules électriques"],
+    ["GTB", "GTC", "gestion technique du bâtiment"],
+    ["CTA", "centrale de traitement d'air"],
+    ["VMC", "ventilation mécanique", "simple flux"],
+    ["ACV", "analyse de cycle de vie"],
+    ["relais thermique", "protection thermique du moteur"],
+    ["SF6", "SF₆", "hexafluorure de soufre"],
+    ["ASI", "UPS", "alimentation sans interruption"],
+    ["TGBT", "tableau général basse tension"],
+    ["habilitation", "NF C 18-510", "consignation"]
   ],
 
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).
