@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acheter bas, vendre haut</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Acheter bas, vendre haut</h1>
+<p class="chapeau">Pour 1 MW, l’outil cherche le meilleur programme de la journée. Allonge la batterie et regarde ce que rapporte chaque heure de plus.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>On cherche, heure par heure, la charge et la décharge qui maximisent le gain, en connaissant tous les prix à l’avance. La batterie part vide et finit vide :</p>
+$$\max\ \sum_h\left(\pi_h-c_u\right)E_{dech,h}-\pi_h\,E_{ch,h}\qquad\sum E_{dech}=\eta_{AR}\sum E_{ch}$$
+<p>Un cycle n’est rentable que si le prix de vente dépasse $\pi_{achat}/\eta_{AR}+c_u$, où $c_u$ est l’usure rapportée au MWh rendu.</p></div>
+<div><p>Les profils de prix sont des <b>profils types</b>, pas des prix réels. Leur écart moyen entre les heures chères et les heures creuses est calé sur celui relevé en France en 2026 : environ 130 €/MWh pour deux heures et 117 €/MWh pour quatre. La prévision parfaite donne une borne haute : un exploitant réel en capte une partie.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil;
+const PROFILS = {
+  prin: [62, 55, 50, 48, 50, 60, 82, 98, 80, 45, 15, 0, -8, -12, -10, -2, 10, 35, 78, 125, 148, 130, 98, 75],
+  ete: [70, 62, 56, 52, 50, 55, 68, 72, 55, 32, 14, 5, 0, -3, 0, 8, 20, 42, 70, 105, 132, 128, 100, 82],
+  hiv: [78, 72, 68, 65, 66, 75, 98, 128, 140, 132, 118, 108, 102, 98, 96, 100, 112, 138, 165, 172, 150, 120, 98, 85],
+  vent: [22, 17, 14, 11, 11, 16, 30, 42, 40, 32, 25, 20, 17, 14, 14, 20, 30, 45, 60, 68, 62, 50, 38, 28]
+};
+const B = Banc({
+  reglages: [
+    { id: "j", nom: "Journée type", val: "prin", choix: [["prin", "Printemps ensoleillé"], ["ete", "Été"], ["hiv", "Hiver"], ["vent", "Grand vent"]] },
+    { id: "d", nom: "Durée de la batterie", min: 1, max: 8, pas: 1, val: 2, unite: "h" },
+    { id: "eta", nom: "Rendement aller-retour", min: 70, max: 95, pas: 1, val: 86, unite: "%" },
+    { id: "u", nom: "Usure, par MWh rendu", min: 0, max: 60, pas: 5, val: 15, unite: "€" }
+  ], maj
+});
+const dit = B.ajouter(B.dit()), gx = [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]);
+const gp = B.ajouter(graphe({ titre: "Prix de l’énergie (profil type)", h: 260, ny: "€/MWh", unite: "€/MWh", dec: 0, gx, fixe: true })); gp.el.style.gridColumn = "1/-1";
+const ge = graphe({ titre: "Énergie stockée", h: 220, ny: "MWh par MW", unite: "MWh", gx, fixe: true, dec: 1 }), gd = graphe({ titre: "Gain du jour selon la durée", h: 220, ny: "€/MW", nx: "durée de la batterie (h)", unite: "€", dec: 0, fixe: true });
+B.cote2(ge, gd);
+const mes = B.ajouter(B.mesures([["g", "Gain du jour, pour 1 MW"], ["cy", "Cycles"], ["pa", "Prix moyen d’achat"], ["pv", "Prix moyen de vente"], ["m", "Dernière heure ajoutée"]]));
+// Programmation dynamique : l'énergie est comptée en dixièmes de MWh rendus au réseau
+function programme(prix, d, eta, u) {
+  const N = d * 10, dmax = 10, cmax = Math.floor(10 * eta + 1e-9), V = [new Float64Array(N + 1).fill(-1e9)]; V[0][0] = 0; const choix = [];
+  for (let h = 0; h < 24; h++) {
+    const W = new Float64Array(N + 1).fill(-1e9), C = new Int16Array(N + 1);
+    for (let s = 0; s <= N; s++) { if (V[h][s] < -1e8) continue; for (let a = -Math.min(dmax, s); a <= Math.min(cmax, N - s); a++) { const g = a < 0 ? -a / 10 * (prix[h] - u) : -a / 10 / eta * prix[h], v = V[h][s] + g; if (v > W[s + a] + 1e-9) { W[s + a] = v; C[s + a] = a; } } }
+    V.push(W); choix.push(C);
+  }
+  const a = Array(24); let s = 0; for (let h = 23; h >= 0; h--) { a[h] = choix[h][s]; s -= a[h]; }
+  return { gain: V[24][0], a: a.map(x => x / 10) };
+}
+// Une surface par plage d'heures consécutives, sous la courbe de prix
+function plages(prix, ok, c, nom) {
+  const r = []; let k = null;
+  for (let h = 0; h < 24; h++) { if (ok(h)) { if (!k) { k = { x: [], y: [], c, aire: 1, nom: r.length ? "" : nom }; r.push(k); } k.x.push(h, h + 1); k.y.push(prix[h], prix[h]); } else k = null; }
+  return r;
+}
+function maj(p) {
+  const prix = PROFILS[p.j], eta = p.eta / 100, r = programme(prix, p.d, eta, p.u), X = [], Y = []; prix.forEach((v, h) => { X.push(h, h + 1); Y.push(v, v); });
+  const lo = Math.min(...prix), hi = Math.max(...prix);
+  gp.maj({ x: [0, 24], y: [Math.min(0, lo * 1.4), hi * 1.12], courbes: [{ x: X, y: Y, c: "encre", nom: "prix" }, ...plages(prix, h => r.a[h] > 0, "tension", "charge"), ...plages(prix, h => r.a[h] < 0, "puissance", "décharge")] });
+  let s = 0; const xe = [0], ye = [0]; r.a.forEach((v, h) => { s += v; xe.push(h + 1); ye.push(s); });
+  ge.maj({ x: [0, 24], y: [0, p.d * 1.1], courbes: [{ x: xe, y: ye, c: "bandeau", nom: "énergie stockée", aire: 1 }] });
+  const D = [1, 2, 3, 4, 5, 6, 7, 8], G = D.map(d => d === p.d ? r.gain : programme(prix, d, eta, p.u).gain);
+  gd.maj({ x: [0, 8.4], y: [0, Math.max(50, 1.15 * G[7])], courbes: [{ x: [0, ...D], y: [0, ...G], c: "puissance", nom: "gain" }], points: [{ x: p.d, y: r.gain, c: "encre", nom: nombre(r.gain, 0) + " €" }] });
+  const dech = r.a.reduce((q, v) => q + Math.max(0, -v), 0), ch = r.a.reduce((q, v) => q + Math.max(0, v), 0), pv = r.a.reduce((q, v, h) => q + Math.max(0, -v) * prix[h], 0) / dech, pa = r.a.reduce((q, v, h) => q + Math.max(0, v) * prix[h], 0) / ch, marg = r.gain - (p.d > 1 ? G[p.d - 2] : 0);
+  mes.maj({ g: nombre(r.gain, 0) + " €", cy: nombre(dech / p.d, 1), pa: ch ? nombre(pa, 0) + " €/MWh" : "–", pv: dech ? nombre(pv, 0) + " €/MWh" : "–", m: "+ " + nombre(marg, 0) + " €/jour" });
+  dit.maj(!dech ? "L’écart de prix ne couvre ni les pertes ni l’usure : la meilleure décision est de ne rien faire."
+    : marg < .5 * G[0] ? `La dernière heure de batterie ne rapporte plus que ${nombre(marg, 0)} € par jour, contre ${nombre(G[0], 0)} € pour la première. Elle doit pourtant payer le même prix par kWh installé.`
+    : `On achète à ${nombre(pa, 0)} €/MWh et on revend à ${nombre(pv, 0)} €/MWh. Les pertes et l’usure mangent une partie de l’écart.`, !dech);
+}
+B.demarrer();
+</script>
+</body>
+</html>

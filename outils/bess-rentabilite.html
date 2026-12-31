@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chiffrer un projet</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Chiffrer un projet</h1>
+<p class="chapeau">Pour 1 MW installé : combien ça coûte, combien il faut gagner chaque année, et quel paramètre fait basculer le projet.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>L’investissement se partage entre ce qui suit l’énergie (batteries) et ce qui suit la puissance (PCS, transformateurs, poste, raccordement) :</p>
+$$C_0=c_E\,d+c_P\qquad VAN=-C_0+\sum_{t=1}^{D}\frac{R_t-O_t}{(1+r)^t}$$
+<p>Le TRI est le taux $r$ qui annule la VAN. Le revenu seuil est celui, constant, qui donne une VAN nulle.</p></div>
+<div>$$LCOS=\frac{C_0+\sum_t\dfrac{O_t+\pi_{ch}E_{ch,t}}{(1+r)^t}}{\sum_t\dfrac{E_{rendue,t}}{(1+r)^t}}$$
+<p>Pour le LCOS : recharge à 40 €/MWh, rendement de 86 %, disponibilité de 97 %, capacité moyenne de 85 % sur la vie du projet. Avant impôts, sans emprunt ni rajout de batteries. Les valeurs de départ sont des ordres de grandeur de fin 2026, à remplacer par des devis.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil;
+const B = Banc({
+  reglages: [
+    { id: "d", nom: "Durée de la batterie", min: 1, max: 6, pas: .5, val: 2, dec: 1, unite: "h" },
+    { id: "ce", nom: "Coût lié à l’énergie", min: 60, max: 250, pas: 5, val: 120, unite: "€/kWh" },
+    { id: "cp", nom: "Coût lié à la puissance", min: 100, max: 600, pas: 10, val: 290, unite: "€/kW" },
+    { id: "rev", nom: "Revenu la première année", min: 40, max: 350, pas: 5, val: 130, unite: "k€/MW" },
+    { id: "ev", nom: "Évolution du revenu", min: -10, max: 3, pas: 1, val: -2, texte: v => nombre(v, 0) + " %/an" },
+    { id: "ox", nom: "Charges d’exploitation", min: 5, max: 60, pas: 1, val: 25, unite: "k€/MW/an" },
+    { id: "r", nom: "Taux d’actualisation", min: 3, max: 14, pas: .5, val: 8, dec: 1, unite: "%" },
+    { id: "D", nom: "Durée du projet", min: 8, max: 25, pas: 1, val: 15, unite: "ans" },
+    { id: "cy", nom: "Cycles par jour", min: .3, max: 2, pas: .1, val: 1, dec: 1 }
+  ], maj
+});
+function dessin(titre, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.innerHTML = `<h3>${titre}</h3><svg class="gr" role="img" aria-label="${titre}"></svg>`;
+  const s = f.lastChild; let L = 0;
+  const V = { el: f, maj() { if (!L) return; const [h, t] = faire(L); s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; V.maj(); } }).observe(f);
+  return V;
+}
+const dit = B.ajouter(B.dit());
+const gc = graphe({ titre: "Trésorerie cumulée, pour 1 MW", h: 290, ny: "k€", nx: "années", unite: "k€", dec: 0, curseur: 10 });
+let sens = [], v0 = 0;
+const tor = dessin("Effet de ± 20 % sur la VAN (k€/MW)", L => {
+  const lab = Math.min(150, L * .34), m = 46, tous = sens.flatMap(s => [s.b, s.h]), a = Math.min(...tous), b = Math.max(...tous), X = v => lab + m + (v - a) / (b - a || 1) * (L - lab - 2 * m), h = 40; let t = "";
+  sens.forEach((s, i) => { const y = 22 + i * h, x0 = X(v0); t += `<text x="0" y="${y + 16}" style="fill:var(--encre)">${s.nom}</text>`;
+    for (const [v, c] of [[s.b, "chute"], [s.h, "bandeau"]]) { const x = X(v), g = x < x0; t += `<rect class="f-${c}" x="${Math.min(x, x0) + (g ? 0 : 1)}" y="${y}" width="${Math.max(1, Math.abs(x - x0) - 1)}" height="22" rx="2"/><text class="etq" x="${x + (g ? -6 : 6)}" y="${y + 16}" text-anchor="${g ? "end" : "start"}">${nombre(v, 0)}</text>`; } });
+  t += `<path class="c-encre" stroke-width="1.4" d="M${X(v0)} 14V${22 + sens.length * h - 12}"/><text class="etq" x="${X(v0)}" y="10" text-anchor="middle">VAN ${nombre(v0, 0)}</text>`;
+  const y = 22 + sens.length * h + 6; t += `<rect class="f-chute" x="0" y="${y - 9}" width="12" height="10" rx="2"/><text x="18" y="${y}">paramètre − 20 %</text><rect class="f-bandeau" x="140" y="${y - 9}" width="12" height="10" rx="2"/><text x="158" y="${y}">paramètre + 20 %</text>`;
+  return [y + 8, t];
+});
+B.cote2(gc, tor);
+const mes = B.ajouter(B.mesures([["c", "Investissement"], ["van", "VAN"], ["tri", "TRI"], ["s", "Revenu seuil"], ["l", "LCOS"], ["ret", "Retour, sans actualiser"]]));
+const flux = p => Array.from({ length: p.D }, (_, i) => p.rev * (1 + p.ev / 100) ** i - p.ox), capex = p => p.ce * p.d + p.cp;
+const van = (p, r = p.r / 100) => flux(p).reduce((s, f, i) => s + f / (1 + r) ** (i + 1), -capex(p));
+function tri(p) { let a = -.4, b = 1; if (van(p, a) < 0) return NaN; if (van(p, b) > 0) return 1; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; van(p, m) > 0 ? a = m : b = m; } return a; }
+function maj(p) {
+  const f = flux(p), C = capex(p), r = p.r / 100, X = [0], Y = [-C], Z = [-C]; let a = -C, b = -C;
+  f.forEach((v, i) => { a += v; b += v / (1 + r) ** (i + 1); X.push(i + 1); Y.push(a); Z.push(b); });
+  const lo = Math.min(...Y, ...Z), hi = Math.max(...Y, ...Z, .15 * C);
+  gc.maj({ x: [0, p.D], y: [lo * 1.08, hi * 1.12], courbes: [{ x: X, y: Y, c: "doux", nom: "sans actualiser", tirets: 1 }, { x: X, y: Z, c: "puissance", nom: "actualisée" }] });
+  v0 = van(p); const v = (k, s) => van({ ...p, [k]: p[k] * s });
+  sens = [["rev", "Revenu"], ["ce", "Coût énergie"], ["cp", "Coût puissance"], ["r", "Taux"], ["ox", "Exploitation"]].map(([k, nom]) => ({ nom, b: v(k, .8), h: v(k, 1.2) })).sort((x, y) => Math.abs(y.h - y.b) - Math.abs(x.h - x.b)); tor.maj();
+  const act = f.reduce((s, _, i) => s + 1 / (1 + r) ** (i + 1), 0), seuil = C / act + p.ox, E = 365 * p.cy * p.d * .85 * .97, lcos = (C + act * (p.ox + E / .86 * .04)) / (act * E) * 1000, t = tri(p), iR = Y.findIndex(y => y >= 0), ret = iR > 0 ? iR - Y[iR] / (Y[iR] - Y[iR - 1]) : NaN;
+  mes.maj({ c: nombre(C, 0) + " k€/MW", van: nombre(v0, 0) + " k€/MW", tri: isFinite(t) ? nombre(100 * t, 1) + " %" : "–", s: nombre(seuil, 0) + " k€/MW/an", l: nombre(lcos, 0) + " €/MWh", ret: isFinite(ret) ? nombre(ret, 1) + " ans" : "jamais" });
+  dit.maj(v0 < 0 ? `À ces conditions, le projet ne se finance pas : il faudrait un revenu moyen de ${nombre(seuil, 0)} k€/MW par an.`
+    : `Le projet passe, avec un investissement de ${nombre(C / p.d, 0)} €/kWh. Le paramètre qui pèse le plus est ${({ Revenu: "le revenu", "Coût énergie": "le coût lié à l’énergie", "Coût puissance": "le coût lié à la puissance", Taux: "le taux d’actualisation", Exploitation: "l’exploitation" })[sens[0].nom]}${sens[0].nom === "Revenu" ? " : c’est aussi le plus incertain" : ""}.`, v0 < 0);
+}
+B.demarrer();
+</script>
+</body>
+</html>

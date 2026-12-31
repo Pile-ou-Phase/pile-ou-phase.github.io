@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De l’énergie promise aux conteneurs</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>De l’énergie promise aux conteneurs</h1>
+<p class="chapeau">Pars de la puissance et de la durée promises au point de livraison, puis remonte la chaîne : pertes, fenêtre de charge, vieillissement, conteneur entier.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Avec $\eta_d$ le rendement de décharge entre les cellules et le point de livraison, $\Delta SOC$ la fenêtre de charge utile et $SOH_D$ l’état de santé garanti en fin de contrat :</p>
+$$E_{inst}=\frac{P\,d}{\eta_d\;\Delta SOC\;SOH_D}\qquad N=\left\lceil\frac{E_{inst}}{E_{cont}}\right\rceil$$
+<p>Pour « au départ seulement », on prend $SOH=1$.</p></div>
+<div><p>Entre les deux, l’état de santé suit une loi en racine du temps : $SOH(t)=1-(1-SOH_D)\sqrt{t/D}$. La puissance apparente des PCS couvre le réactif exigé (0,40 P en HTA, 0,32 P en HTB) et celui des transformateurs (réactance de 7 % en HTA, 18 % en HTB). Les domaines de tension suivent les seuils usuels du réseau français.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil;
+const B = Banc({
+  reglages: [
+    { id: "but", nom: "Énergie promise", val: "fin", choix: [["fin", "Jusqu’en fin de contrat"], ["bol", "Au départ seulement"]] },
+    { id: "cont", nom: "Conteneur", val: "5", choix: [["5", "5,0 MWh"], ["6", "6,25 MWh"], ["7", "6,9 MWh"]] },
+    { id: "P", nom: "Puissance au point de livraison", min: 1, max: 100, pas: 1, val: 5, unite: "MW" },
+    { id: "d", nom: "Durée de décharge", min: 1, max: 6, pas: .5, val: 2, dec: 1, unite: "h" },
+    { id: "eta", nom: "Rendement de décharge", min: 88, max: 98, pas: .5, val: 94, dec: 1, unite: "%" },
+    { id: "soc", nom: "Fenêtre de charge utile", min: 80, max: 100, pas: 1, val: 97, unite: "%" },
+    { id: "soh", nom: "SOH garanti en fin de contrat", min: 55, max: 95, pas: 1, val: 70, unite: "%" },
+    { id: "D", nom: "Durée du contrat", min: 5, max: 20, pas: 1, val: 15, unite: "ans" }
+  ], maj
+});
+function dessin(titre, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.innerHTML = `<h3>${titre}</h3><svg class="gr" role="img" aria-label="${titre}"></svg>`;
+  const s = f.lastChild; let L = 0;
+  const V = { el: f, maj() { if (!L) return; const [h, t] = faire(L); s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; V.maj(); } }).observe(f);
+  return V;
+}
+const dit = B.ajouter(B.dit());
+let lignes = [];
+const esc = dessin("De l’énergie promise à l’énergie installée (MWh)", L => {
+  const lab = Math.min(158, L * .4), md = 52, max = Math.max(...lignes.map(r => r.a)), X = v => lab + v / max * (L - lab - md), h = 38; let t = "";
+  lignes.forEach((r, i) => {
+    const y = 4 + i * h, a = X(r.de), l = Math.max(1.5, X(r.a) - a);
+    t += `<text x="0" y="${y + 18}" style="fill:var(--encre)">${r.nom}</text><rect class="f-${r.c}" x="${a}" y="${y + 2}" width="${l}" height="${h - 14}" rx="2"/><text class="etq" x="${a + l + 6}" y="${y + 19}">${r.de ? "+ " : ""}${nombre(r.a - r.de, max < 30 ? 1 : 0)}</text>`;
+    if (i < lignes.length - 1) t += `<path class="c-doux" stroke-width="1" stroke-dasharray="2 3" d="M${X(r.a)} ${y + h - 12}V${y + h + 2}"/>`;
+  });
+  return [lignes.length * h + 4, t];
+});
+const ge = graphe({ titre: "Énergie livrable au point de livraison", h: 240, ny: "MWh", nx: "années", unite: "MWh", dec: 1, curseur: 0 });
+B.cote2(esc, ge);
+const mes = B.ajouter(B.mesures([["n", "Conteneurs"], ["r", "Installé / promis"], ["p", "Régime des cellules"], ["s", "PCS, au minimum"], ["u", "Raccordement usuel"], ["m", "Livrable à neuf"]]));
+const TAILLE = { 5: 5.016, 6: 6.25, 7: 6.9 };
+function pcs(P) { const hta = P <= 12, q = (hta ? .4 : .32) * P, x = hta ? .07 : .18; let S = 1.2 * P; for (let i = 0; i < 40; i++) S = Math.hypot(P * 1.012, q + x * S); return S; }
+const domaine = P => P <= 12 ? "HTA, 20 kV" : P <= 17 ? "HTA, par dérogation" : P <= 50 ? "63 ou 90 kV" : P <= 250 ? "225 kV" : "400 kV";
+function maj(p) {
+  B.montrer("soh", true);
+  const Ec = TAILLE[p.cont], E0 = p.P * p.d, eta = p.eta / 100, ds = p.soc / 100, soh = p.soh / 100;
+  const e1 = E0 / eta, e2 = e1 / ds, e3 = p.but === "fin" ? e2 / soh : e2, N = Math.ceil(e3 / Ec - 1e-9), inst = N * Ec, N0 = Math.ceil(e2 / Ec - 1e-9);
+  lignes = [{ nom: "Promis", de: 0, a: E0, c: "encre" }, { nom: "Pertes de décharge", de: E0, a: e1, c: "chute" }, { nom: "Fenêtre de charge", de: e1, a: e2, c: "chute" }];
+  if (p.but === "fin") lignes.push({ nom: "Vieillissement", de: e2, a: e3, c: "chute" });
+  lignes.push({ nom: "Conteneur entier", de: e3, a: inst, c: "doux" }, { nom: "Installé", de: 0, a: inst, c: "bandeau" });
+  esc.maj();
+  const X = Array.from({ length: 121 }, (_, i) => p.D * i / 120), sante = a => 1 - (1 - soh) * Math.sqrt(a / p.D), liv = n => X.map(a => n * Ec * ds * eta * sante(a)), plus = p.but === "fin" ? N0 : Math.ceil(e2 / soh / Ec - 1e-9);
+  const courbes = [{ x: X, y: liv(N), c: "bandeau", nom: `${N} conteneur${N > 1 ? "s" : ""}` }];
+  if (plus !== N) courbes.push({ x: X, y: liv(plus), c: "doux", nom: `${plus} conteneur${plus > 1 ? "s" : ""}`, tirets: 1, fin: 1 });
+  const sommet = Math.max(N, plus) * Ec * ds * eta;
+  ge.maj({ x: [0, p.D], y: [0, 1.12 * Math.max(sommet, E0)], courbes, droites: [{ y: E0, c: "encre", nom: "promis" }] });
+  const regime = p.P / eta / inst, S = pcs(p.P), fin = N * Ec * ds * eta * soh;
+  mes.maj({ n: String(N), r: nombre(inst / E0, 2), p: nombre(regime, 2) + "P", s: nombre(S, S < 20 ? 1 : 0) + " MVA", u: domaine(p.P), m: nombre(N * Ec * ds * eta, 1) + " MWh" });
+  const arrondi = (inst - e3) / inst;
+  dit.maj(regime > .505 ? `Les cellules travailleraient à ${nombre(regime, 2)}P. Un conteneur standard est garanti à 0,5P : il faut plus d’énergie installée ou un produit plus rapide.`
+    : p.but === "bol" ? `La promesse tient à neuf, puis l’énergie livrable descend à ${nombre(fin, 1)} MWh. Il faudra rajouter des conteneurs, ou accepter une énergie contractuelle qui baisse.`
+    : arrondi > .15 ? `L’arrondi au conteneur entier représente ${nombre(100 * arrondi, 0)} % de l’énergie installée. Sur un petit projet, c’est souvent lui qui décide.`
+    : `Il faut installer ${nombre(inst / E0, 2)} fois l’énergie promise. Le vieillissement en explique la plus grande part.`, regime > .505);
+}
+B.demarrer();
+</script>
+</body>
+</html>

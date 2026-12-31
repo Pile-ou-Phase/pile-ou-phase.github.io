@@ -47,7 +47,8 @@ window.SITE = {
   // Entre crochets : les autres mots acceptés. Sans type reconnu, le document va dans « Autres documents ».
   types: [
     ["Cours", ["cours", "poly", "polys"]],
-    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]]
+    ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]],
+    ["Dossiers techniques", ["dossier", "dossiers", "dossier technique"]]
   ],
 
   // Parcours conseillé, sur l'accueil
@@ -88,7 +89,23 @@ window.SITE = {
     { fichier: "vecteur-espace.html", cours: "Machines électriques/Cours - 5", apres: "Du triphasé au continu : Clarke et Park", fixe: { vue: "park" },
       nom: "Clarke et Park" },
     { fichier: "moteur-synchrone.html", cours: "Machines électriques/Cours - 5", apres: "Choisir $i_d$ et $i_q$", fixe: { vue: "auto" },
-      nom: "Moteur synchrone autopiloté", texte: "Règle directement les deux courants utiles, i<sub>d</sub> et i<sub>q</sub>, et regarde le couple, la tension et la limite de vitesse." }
+      nom: "Moteur synchrone autopiloté", texte: "Règle directement les deux courants utiles, i<sub>d</sub> et i<sub>q</sub>, et regarde le couple, la tension et la limite de vitesse." },
+
+    { fichier: "bess-chaine.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "La chaîne complète" },
+    { fichier: "bess-tension.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "L’état de charge" },
+    { fichier: "bess-conteneur.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "La fenêtre de tension" },
+    { fichier: "bess-pq.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Puissance active et réactive" },
+    { fichier: "bess-rendement.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Le rendement aller-retour" },
+    { fichier: "bess-vieillissement.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Surdimensionner ou augmenter" },
+    { fichier: "bess-dimensionnement.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Dimensionner une centrale" },
+    { fichier: "bess-couplage.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Avec du solaire : couplage AC ou DC" },
+    { fichier: "bess-cables.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Les câbles" },
+    { fichier: "bess-plan.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Le plan de masse" },
+    { fichier: "bess-fcr.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Tenir la fréquence" },
+    { fichier: "bess-arbitrage.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Déplacer l’énergie" },
+    { fichier: "bess-ecretage.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Écrêter une pointe" },
+    { fichier: "bess-rentabilite.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Chiffrer un projet" },
+    { fichier: "bess-predesign.html", cours: "Énergies renouvelables et stockage/Dossier - Batteries raccordees", apres: "Du besoin au prédesign" }
   ],
 
   // Recherche : mots équivalents. Chercher l'un trouve aussi les autres. Pour en ajouter : une ligne par notion.
