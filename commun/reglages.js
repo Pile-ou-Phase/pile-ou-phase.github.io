@@ -26,11 +26,14 @@ window.SITE = {
       ["Dimensionnement motorisation", "moteur"],
       ["Automatique et régulation", "boucle"],
       ["Automatismes industriels", "automate"],
+      ["Électronique embarquée", "puce"],
+      ["Mobilité électrique", "train"],
       ["CEM", "cem"]
     ]},
     { groupe: "Énergie et réseaux", liste: [
       ["Distribution électrique", "tableau"],
       ["Réseaux électriques", "pylone"],
+      ["Haute tension et postes", "transfo"],
       ["Smart Grids", "reseau"],
       ["Énergies renouvelables et stockage", "solaire"],
       ["Production et conversion de l'énergie", "eolienne"],
@@ -134,10 +137,17 @@ window.SITE = {
     ["cos phi", "cos φ", "facteur de puissance"],
     ["AMDEC", "FMEA"],
     ["Clarke", "Concordia"],
+    ["SF6", "SF₆", "hexafluorure de soufre"],
+    ["HTA", "moyenne tension"],
+    ["wattmétrique homopolaire", "PWH", "67N"],
+    ["protection de découplage", "H.4", "H.5"],
     ["API", "PLC", "automate programmable"],
     ["éléments finis", "FEM", "MEF"],
     ["Grafcet", "SFC"],
-    ["ladder", "langage à contacts"]
+    ["ladder", "langage à contacts"],
+    ["RTOS", "noyau temps réel"],
+    ["PCB", "circuit imprimé"],
+    ["véhicule électrique", "voiture électrique", "BEV"]
   ],
 
   // Fichiers encore sur GitHub mais à ne plus afficher (anciennes versions).
