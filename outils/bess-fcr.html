@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenir la fréquence sans se vider</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Tenir la fréquence sans se vider</h1>
+<p class="chapeau">Une journée de réserve primaire : la batterie suit la fréquence seconde par seconde. Elle doit garder assez de charge pour tenir quinze minutes à pleine réserve, dans les deux sens.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>La réserve est proportionnelle à l’écart de fréquence, et saturée à ±200 mHz :</p>
+$$P(t)=-P_{res}\,\frac{\Delta f(t)}{200\ \text{mHz}}\qquad \frac{P_{res}}{4E}\le SOC\le1-\frac{P_{res}}{4E}$$
+<p>La bande de charge traduit les 15 min de pleine activation demandées aux réserves à énergie limitée.</p></div>
+<div><p>La fréquence est <b>simulée</b> : bruit aléatoire d’environ 20 mHz d’écart type, avec une bosse aux changements d’heure. Rendement de 93 % dans chaque sens. Le recalage achète ou vend un peu d’énergie, à 20 % de la puissance au plus, quand la charge s’éloigne de plus de cinq points de sa consigne. L’incident impose −200 mHz pendant 15 min à 18 h.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, borne } = Outil, DT = 20, N = 86400 / DT;
+// Fréquence simulée, toujours la même : hasard à graine fixe
+const alea = (g => () => { g = g + 0x6D2B79F5 | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(20261);
+const gauss = () => Math.sqrt(-2 * Math.log(1 - alea())) * Math.cos(2 * Math.PI * alea());
+const F = []; { let x = 0; const a = Math.exp(-DT / 420), s = 18 * Math.sqrt(1 - a * a); for (let i = 0; i < N; i++) { x = a * x + s * gauss(); const m = (i * DT / 60) % 60, h = Math.floor(i * DT / 3600), sens = h > 5 && h < 9 || h > 16 && h < 20 ? -1 : 1; F.push(x + sens * 26 * Math.exp(-((((m + 30) % 60 - 30) / 5) ** 2))); } }
+const B = Banc({
+  reglages: [
+    { id: "ev", nom: "Journée", val: "ord", choix: [["ord", "Ordinaire"], ["inc", "Avec incident à 18 h"]] },
+    { id: "rec", nom: "Recalage de la charge", val: "oui", choix: [["oui", "Oui"], ["non", "Non"]] },
+    { id: "r", nom: "Réserve vendue / puissance", min: 10, max: 100, pas: 5, val: 80, unite: "%" },
+    { id: "d", nom: "Durée de la batterie", min: .5, max: 4, pas: .5, val: 1, dec: 1, unite: "h" },
+    { id: "s0", nom: "Charge visée", min: 20, max: 80, pas: 5, val: 50, unite: "%" }
+  ], maj
+});
+const dit = B.ajouter(B.dit()), gx = [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]);
+const lire = x => { gf.curseur(x); gs.curseur(x); };
+const gf = graphe({ titre: "Écart de fréquence (simulé)", h: 230, ny: "mHz", unite: "mHz", dec: 0, gx, curseur: 12, lecture: lire }), gs = graphe({ titre: "État de charge", h: 230, ny: "%", unite: "%", dec: 0, gx, curseur: 12, lecture: lire });
+B.cote2(gf, gs);
+const mes = B.ajouter(B.mesures([["b", "Bande de charge à respecter"], ["mm", "Charge atteinte"], ["c", "Cycles équivalents par jour"], ["h", "Temps hors bande"], ["re", "Énergie de recalage, pour 1 MW"]]));
+function maj(p) {
+  const Pr = p.r / 100, E = p.d, eta = .93, marge = Pr * .25 / E, bas = marge, haut = 1 - marge, X = [], Yf = [], Ys = [];
+  let s = p.s0 / 100, dech = 0, hors = 0, rec = 0, mi = 1, ma = 0, etat = 0, vide = 0;
+  for (let i = 0; i < N; i++) {
+    const t = i * DT / 3600, f = p.ev === "inc" && t >= 18 && t < 18.25 ? -200 : F[i];
+    let P = -Pr * borne(f / 200, -1, 1), R = 0;
+    if (p.rec === "oui") { const e = s - p.s0 / 100; if (Math.abs(e) > .05) etat = Math.sign(e); if (Math.abs(e) < .01) etat = 0; R = etat * .2; }
+    const Pt = borne(P + R, -1, 1), dE = (Pt > 0 ? Pt / eta : Pt * eta) * DT / 3600; s -= dE / E; if (s < 0 || s > 1) vide++; s = borne(s, 0, 1);
+    if (Pt > 0) dech += Pt * DT / 3600; rec += Math.abs(R) * DT / 3600; if (s < bas - 1e-9 || s > haut + 1e-9) hors++; mi = Math.min(mi, s); ma = Math.max(ma, s);
+    if (i % 6 === 0) { X.push(t); Yf.push(f); Ys.push(100 * s); }
+  }
+  gf.maj({ x: [0, 24], y: [-220, 100], courbes: [{ x: X, y: Yf, c: "tension", nom: "Δf", fin: 1 }], droites: [{ y: -200, c: "encre", nom: "pleine activation" }] });
+  gs.maj({ x: [0, 24], y: [0, 100], courbes: [{ x: X, y: Ys, c: "bandeau", nom: "charge" }], droites: marge < .5 ? [{ y: 100 * bas, c: "chute", nom: "minimum" }, { y: 100 * haut, c: "chute", nom: "maximum" }] : [] });
+  mes.maj({ b: marge < .5 ? nombre(100 * bas, 0) + " à " + nombre(100 * haut, 0) + " %" : "impossible", mm: nombre(100 * mi, 0) + " à " + nombre(100 * ma, 0) + " %", c: nombre(dech / E, 2), h: nombre(hors * DT / 60, 0) + " min", re: nombre(rec, 2) + " MWh" });
+  dit.maj(marge >= .5 ? "La batterie est trop courte : même à moitié pleine, elle ne peut pas tenir quinze minutes à pleine réserve dans les deux sens."
+    : hors ? `La charge sort de la bande pendant ${nombre(hors * DT / 60, 0)} min : la réserve vendue n’est plus garantie. Il faut vendre moins de réserve, viser une autre charge ou une batterie plus longue.`
+    : p.rec === "non" ? "Sans recalage, la batterie dérive : les pertes la vident un peu à chaque aller-retour, et rien ne la ramène à sa consigne."
+    : `La réserve est tenue. Elle fait peu cycler la batterie : environ ${nombre(dech / E, 1)} cycle équivalent par jour.`, hors > 0 || marge >= .5);
+}
+B.demarrer();
+</script>
+</body>
+</html>

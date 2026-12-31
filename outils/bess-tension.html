@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lire l’état de charge d’une cellule</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Lire l’état de charge d’une cellule</h1>
+<p class="chapeau">On mesure la tension au repos, avec une petite erreur, et on cherche l’état de charge. Compare la LFP et la NMC.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>La cellule est au repos : la tension lue est la tension à vide $\tension{V_0}(SOC)$, à l’erreur de mesure $\varepsilon$ près. L’état de charge est compatible avec la mesure quand :</p>
+$$\left|\,\tension{V_0}(SOC)-\tension{V_{lue}}\,\right|\le\varepsilon$$</div>
+<div><p>LFP : tension à vide mesurée sur une cellule Sony US26650. NMC : formule ajustée sur une cellule Samsung de 94 Ah. Les deux jeux de données viennent du logiciel libre SimSES. L’écart entre charge et décharge (hystérésis), environ 20 mV pour la LFP, n’est pas représenté : il aggrave encore la situation.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil;
+// Tension à vide de la LFP : état de charge en %, tension en V
+const S = [0, .5, 1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97, 98, 99, 99.5, 100];
+const V = [2.2862, 2.6835, 2.7833, 2.8952, 2.9673, 3.0647, 3.1455, 3.1967, 3.212, 3.2343, 3.2547, 3.2703, 3.2826, 3.2921, 3.2973, 3.2995, 3.3014, 3.3035, 3.3063, 3.3108, 3.3185, 3.3345, 3.3403, 3.3425, 3.3447, 3.3463, 3.3487, 3.3618, 3.3963, 3.5305];
+const lfp = s => { let i = 1; while (i < S.length - 1 && S[i] < s) i++; return V[i - 1] + (V[i] - V[i - 1]) * (s - S[i - 1]) / (S[i] - S[i - 1]); };
+const nmc = s => { const x = s / 100, e = (k, a, b) => k / (1 + Math.exp(a * (x - b))); return 4.5868 + e(3.1768, 3.3479, .635) + e(-3.8418, -6.7241, 1.4376) + e(-4.6932, 2.5958, 1) + e(.3618, -61.9684, 0) + .9949 * x; };
+const cellules = { lfp: { f: lfp, nom: "LFP", y: [2.9, 3.5] }, nmc: { f: nmc, nom: "NMC", y: [3.3, 4.2] } };
+const X = Array.from({ length: 401 }, (_, i) => i / 4);
+for (const k in cellules) cellules[k].v = X.map(cellules[k].f);
+// États de charge compatibles avec la tension lue
+const plage = (c, soc, err) => { const u = c.f(soc), ok = X.filter((x, i) => Math.abs(c.v[i] - u) <= err / 1000 + 1e-9); return [Math.min(soc, ...ok), Math.max(soc, ...ok)]; };
+
+const B = Banc({
+  reglages: [
+    { id: "chimie", nom: "Chimie de la cellule", val: "lfp", choix: [["lfp", "LFP"], ["nmc", "NMC"]] },
+    { id: "soc", nom: "État de charge réel", min: 2, max: 100, pas: 1, val: 55, unite: "%" },
+    { id: "err", nom: "Erreur de mesure", min: 1, max: 20, pas: 1, val: 5, texte: v => "± " + v + " mV" }
+  ], maj
+});
+const dit = B.ajouter(B.dit());
+const gv = graphe({ titre: "Tension à vide", h: 260, ny: "V", nx: "état de charge (%)", unite: "V", dec: 3, fixe: true });
+const gl = graphe({ titre: "Largeur du doute sur l’état de charge", h: 260, ny: "points", nx: "état de charge réel (%)", dec: 0, fixe: true });
+B.cote2(gv, gl);
+const mes = B.ajouter(B.mesures([["u", "Tension lue"], ["p", "État de charge possible"], ["l", "Doute"], ["e", "Doute sur un conteneur de 5 MWh"]]));
+
+function maj(p) {
+  const c = cellules[p.chimie], [a, b] = plage(c, p.soc, p.err), u = c.f(p.soc), dedans = X.filter(x => x >= a && x <= b);
+  gv.maj({ x: [0, 100], y: c.y, courbes: [
+    { x: dedans, y: dedans.map(c.f), c: "chute", aire: 1 },
+    { x: X, y: c.v, c: "tension", nom: c.nom },
+    { x: dedans, y: dedans.map(c.f), c: "chute", nom: "états de charge possibles" }],
+    points: [{ x: p.soc, y: u, c: "encre", nom: nombre(u, 3) + " V" }] });
+  const pts = X.filter((_, i) => i % 4 === 0), larg = k => pts.map(s => { const [m, n] = plage(cellules[k], s, p.err); return n - m; });
+  gl.maj({ x: [0, 100], y: [0, Math.max(30, Math.ceil(Math.max(...larg("lfp")) / 10) * 10)], courbes: [{ x: pts, y: larg("lfp"), c: "tension", nom: "LFP" }, { x: pts, y: larg("nmc"), c: "puissance", nom: "NMC", tirets: 1 }], points: [{ x: p.soc, y: b - a, c: "encre", nom: nombre(b - a, 0) + " points" }] });
+  mes.maj({ u: nombre(u, 3) + " V", p: nombre(a, 0) + " à " + nombre(b, 0) + " %", l: nombre(b - a, 0) + " points", e: nombre((b - a) / 100 * 5, 2) + " MWh" });
+  const flou = b - a > 12;
+  dit.maj(p.chimie === "nmc" ? "La tension de la NMC monte régulièrement : elle suffit presque à lire l’état de charge."
+    : flou ? `Entre ${nombre(a, 0)} et ${nombre(b, 0)} %, la tension bouge moins que l’erreur de mesure. Le BMS doit compter les ampères-heures.`
+    : p.soc > 90 ? "En fin de charge, la tension remonte vite : c’est là que le BMS peut se recaler."
+    : p.soc < 12 ? "En fin de décharge, la tension chute : l’état de charge redevient lisible."
+    : "La courbe est un peu moins plate ici, mais quelques millivolts de plus suffisent à perdre l’information.", flou);
+}
+B.demarrer();
+</script>
+</body>
+</html>

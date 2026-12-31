@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écrêter une pointe de consommation</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Écrêter une pointe de consommation</h1>
+<p class="chapeau">Un site industriel veut limiter sa puissance souscrite. Baisse le plafond et regarde l’énergie nécessaire grandir plus vite que la puissance gagnée.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>La batterie fournit ce qui dépasse le plafond $P_c$ et se recharge dès que la consommation repasse dessous. Pour une pointe, elle doit contenir :</p>
+$$E=\frac1{\eta_d}\int\max\bigl(0,\;P(t)-P_c\bigr)\,dt\qquad P_{bat}=P_{max}-P_c$$</div>
+<div><p>Le profil de consommation est un profil type, réglable, pas une mesure. Rendement de décharge : 94 %, et 94 % aussi à la charge. Si deux pointes sont rapprochées, la batterie n’a pas le temps de se recharger entre les deux : l’outil en tient compte.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil, ETA = .94, dt = 1 / 12, H = Array.from({ length: 289 }, (_, i) => i * dt);
+const B = Banc({
+  reglages: [
+    { id: "c", nom: "Plafond visé", min: 55, max: 100, pas: 1, val: 80, texte: v => v + " % de la pointe" },
+    { id: "f", nom: "Forme de la pointe", val: "etroite", choix: [["etroite", "Étroite"], ["large", "Large"], ["double", "Deux pointes"]] },
+    { id: "pm", nom: "Pointe du site", min: 500, max: 5000, pas: 100, val: 2000, unite: "kW" }
+  ], maj
+});
+const bosse = (t, m, l) => Math.exp(-(((t - m) / l) ** 2));
+const charge = (t, f) => { const base = .32 + .28 * bosse(t, 13, 5.5); return f === "etroite" ? base + .42 * bosse(t, 11, .9) : f === "large" ? base + .4 * bosse(t, 13, 3) : base + .42 * bosse(t, 9.5, .8) + .4 * bosse(t, 14, .9); };
+const dit = B.ajouter(B.dit()), gx = [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]);
+const gc = graphe({ titre: "Puissance prise au réseau", h: 260, ny: "kW", unite: "kW", dec: 0, gx, curseur: 11 }), ge = graphe({ titre: "Énergie à installer selon la baisse de la pointe", h: 260, ny: "kWh", nx: "baisse de la pointe (kW)", unite: "kWh", dec: 0, fixe: true });
+B.cote2(gc, ge);
+const mes = B.ajouter(B.mesures([["p", "Puissance de la batterie"], ["e", "Énergie de la batterie"], ["d", "Durée"], ["k", "Énergie par kW gagné"], ["m", "Pour gagner 1 kW de plus"]]));
+function besoin(P, c) { let e = 0, max = 0; const net = P.map(v => { let b = 0; if (v > c) { b = v - c; e += b * dt / ETA; } else if (e > 0) { b = -Math.min(c - v, e / dt / ETA, 1e9); e += b * dt * ETA; } if (e < 1e-9) e = 0; max = Math.max(max, e); return v - b; }); return { E: max, net }; }
+function maj(p) {
+  const brut = H.map(t => charge(t, p.f)), m = Math.max(...brut), P = brut.map(v => v / m * p.pm), c = p.c / 100 * p.pm, r = besoin(P, c), gagne = p.pm - c;
+  gc.maj({ x: [0, 24], y: [0, 1.1 * p.pm], courbes: [{ x: H, y: P, c: "doux", nom: "sans batterie", tirets: 1 }, { x: H, y: r.net, c: "puissance", nom: "avec batterie", aire: 1 }], droites: [{ y: c, c: "encre", nom: "plafond" }] });
+  const X = Array.from({ length: 46 }, (_, i) => i / 100 * p.pm), Y = X.map(x => besoin(P, p.pm - x).E), pente = besoin(P, c - 1).E - r.E;
+  ge.maj({ x: [0, .45 * p.pm], y: [0, 1.05 * Y[45]], courbes: [{ x: X, y: Y, c: "bandeau", nom: "énergie nécessaire" }], points: [{ x: gagne, y: r.E, c: "encre", nom: nombre(r.E, 0) + " kWh" }] });
+  mes.maj({ p: nombre(gagne, 0) + " kW", e: nombre(r.E, 0) + " kWh", d: gagne ? nombre(r.E / gagne, 1) + " h" : "–", k: gagne ? nombre(r.E / gagne, 1) + " kWh" : "–", m: "+ " + nombre(pente, 1) + " kWh" });
+  dit.maj(!gagne ? "Au plafond actuel, il n’y a rien à écrêter."
+    : pente > 1.6 * r.E / gagne ? `Les premiers kilowatts sont faciles à gagner. Ici, chaque kilowatt de plus demande ${nombre(pente, 1)} kWh, car il faut écrêter de plus en plus longtemps.`
+    : `La pointe est ${p.f === "large" ? "large" : "courte"} : ${nombre(gagne, 0)} kW de moins demandent ${nombre(r.E, 0)} kWh, soit une batterie de ${nombre(r.E / gagne, 1)} h.`);
+}
+B.demarrer();
+</script>
+</body>
+</html>

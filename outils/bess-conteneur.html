@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accorder la batterie et l’onduleur</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Accorder la batterie et l’onduleur</h1>
+<p class="chapeau">Choisis le nombre de cellules en série et la tension alternative : toute la plage de charge doit tenir entre le minimum de l’onduleur et 1500 V.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Chaque rack met $N_s$ cellules LFP de 314 Ah en série. La résistance équivalente en continu, $r=0{,}51$ mΩ par cellule, est déduite d’un rendement aller-retour de 95 % à 0,5P. La cellule est coupée sous 2,5 V et au-dessus de 3,6 V.</p>
+$$\tension{V_{rack}}=N_s\left(\tension{V_0}(SOC)\mp r\,\courant{I}\right)\qquad \tension{V_{DC,min}}=\sqrt2\;\tension{U_{AC}}\left(1+\tfrac{\Delta U}{U}\right)$$</div>
+<div><p>Le conteneur réunit 12 racks en parallèle. Le courant du bus se déduit de la puissance demandée, égale à $p$ fois l’énergie nominale :</p>
+$$\courant{I_{DC}}=\frac{p\,E_{cont}}{\tension{V_{rack}}}\qquad E_{cont}=12\,N_s\times3{,}2\times314\ \text{Wh}$$</div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre, borne } = Outil;
+// Tension à vide d'une cellule LFP (Sony US26650, données SimSES) : état de charge en %, tension en V
+const S = [0, .5, 1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97, 98, 99, 99.5, 100];
+const V0 = [2.2862, 2.6835, 2.7833, 2.8952, 2.9673, 3.0647, 3.1455, 3.1967, 3.212, 3.2343, 3.2547, 3.2703, 3.2826, 3.2921, 3.2973, 3.2995, 3.3014, 3.3035, 3.3063, 3.3108, 3.3185, 3.3345, 3.3403, 3.3425, 3.3447, 3.3463, 3.3487, 3.3618, 3.3963, 3.5305];
+const vide = s => { let i = 1; while (i < S.length - 1 && S[i] < s) i++; return V0[i - 1] + (V0[i] - V0[i - 1]) * (s - S[i - 1]) / (S[i] - S[i - 1]); };
+const AH = 314, r = .51e-3, RACKS = 12, VMAX = 1500, BAS = 2.5, HAUT = 3.6, X = Array.from({ length: 201 }, (_, i) => i / 2);
+
+const B = Banc({
+  reglages: [
+    { id: "sens", nom: "Sens", val: "dech", choix: [["dech", "Décharge"], ["ch", "Charge"]] },
+    { id: "ns", nom: "Cellules en série N<sub>s</sub>", min: 320, max: 448, pas: 8, val: 416 },
+    { id: "uac", nom: "Tension alternative U<sub>AC</sub>", min: 400, max: 800, pas: 10, val: 690, unite: "V" },
+    { id: "du", nom: "Surtension du réseau", min: 0, max: 10, pas: 1, val: 5, texte: v => "+ " + v + " %" },
+    { id: "p", nom: "Régime p = P/E", min: .1, max: 1, pas: .05, val: .5, dec: 2, unite: "P" }
+  ], maj
+});
+const dit = B.ajouter(B.dit());
+let xc = 50;
+const lire = x => { xc = x; gu.curseur(x); gi.curseur(x); };
+const o = { h: 250, nx: "état de charge (%)", dec: 0, curseur: xc, lecture: lire };
+const gu = graphe({ titre: "Tension du rack", ny: "V", unite: "V", ...o }), gi = graphe({ titre: "Courant continu du conteneur", ny: "A", unite: "A", ...o });
+B.cote2(gu, gi);
+const mes = B.ajouter(B.mesures([["e", "Énergie du conteneur"], ["min", "Minimum de l’onduleur"], ["haut", "Tension à pleine charge"], ["perdu", "Charge inaccessible"], ["i", "Courant maximal"]]));
+
+function maj(p) {
+  const E = RACKS * p.ns * 3.2 * AH, P = p.p * E, vmin = Math.SQRT2 * p.uac * (1 + p.du / 100), sg = p.sens === "ch" ? 1 : -1;
+  // À puissance donnée, u = N(v0 ± r i) et i = P / (12 u) : on résout l'équation du second degré en u
+  const charge = X.map(s => { const u0 = p.ns * vide(s), d = u0 * u0 + sg * 4 * p.ns * r * P / RACKS; return d < 0 ? NaN : (u0 + Math.sqrt(d)) / 2; });
+  const ok = charge.map(u => u / p.ns >= BAS && u / p.ns <= HAUT), u = charge.map((v, i) => ok[i] ? v : NaN), repos = X.map(s => p.ns * vide(s));
+  const passe = u.map(v => v >= vmin && v <= VMAX), i = u.map(v => P / v);
+  // Part de la charge que la batterie peut fournir mais que l'onduleur refuse
+  const bat = X.filter((_, k) => ok[k]).length, perdu = bat ? 100 * X.filter((_, k) => ok[k] && !passe[k]).length / bat : 100, haut = p.ns * HAUT;
+  gu.maj({ x: [0, 100], y: [Math.min(900, 50 * Math.floor(p.ns * BAS / 50), 50 * Math.floor(vmin / 50) - 50), 1650], courbes: [
+    { x: X, y: repos, c: "doux", nom: "au repos", tirets: 1, fin: 1 }, { x: X, y: u, c: "tension", nom: sg < 0 ? "en décharge" : "en charge" }],
+    droites: [{ y: VMAX, c: "encre", nom: "limite 1500 V" }, { y: vmin, c: "chute", nom: "minimum de l’onduleur" }] });
+  const imax = Math.max(...i.filter((v, k) => isFinite(v) && passe[k]), 0);
+  gi.maj({ x: [0, 100], y: [0, Math.max(500, 1.25 * Math.max(...i.filter(isFinite), 1))], courbes: [{ x: X, y: i, c: "courant", nom: "I<sub>DC</sub>" }], droites: imax ? [{ y: imax, c: "encre", nom: "à prévoir : " + nombre(imax, 0) + " A" }] : [] });
+  mes.maj({ e: nombre(E / 1e6, 2) + " MWh", min: nombre(vmin, 0) + " V", haut: nombre(haut, 0) + " V", perdu: nombre(perdu, 0) + " %", i: imax ? nombre(imax, 0) + " A" : "–" });
+  const s1 = X.find((_, k) => passe[k]);
+  dit.maj(haut > VMAX ? `À pleine charge, le rack atteindrait ${nombre(haut, 0)} V. Il dépasse la classe 1500 V du matériel : il faut moins de cellules en série.`
+    : perdu > 99 ? `Le rack reste sous ${nombre(vmin, 0)} V : l’onduleur ne peut pas fonctionner. Il faut plus de cellules en série ou une tension alternative plus basse.`
+    : perdu > .6 ? `Sous ${nombre(s1, 0)} % de charge, le rack passe sous le minimum de l’onduleur : ${nombre(perdu, 0)} % de l’énergie devient inaccessible.`
+    : p.ns < 384 ? "Tout passe, mais la tension est basse : le conteneur stocke moins et le courant augmente."
+    : "Toute la plage de charge tient entre les deux limites. Le courant le plus fort apparaît en fin de décharge, quand la tension est la plus basse.", haut > VMAX || perdu > 5);
+}
+B.demarrer();
+</script>
+</body>
+</html>

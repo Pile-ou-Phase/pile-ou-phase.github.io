@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combien de MVA pour tenir P et Q</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Combien de MVA pour tenir P et Q</h1>
+<p class="chapeau">Le réseau demande P et Q au point de livraison. Entre ce point et les PCS, les transformateurs consomment du réactif. Installe juste assez de MVA pour couvrir le rectangle.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Les PCS peuvent fournir toute puissance apparente inférieure à $S_{dispo}$. Celle-ci baisse au-dessus de 40 °C ($k_\theta$ : −0,72 % par degré, d’après une fiche constructeur) et quand la tension du réseau descend, car le courant est limité :</p>
+$$S_{dispo}=k_\theta\,\min\!\left(1,\tfrac{\tension U}{\tension{U_n}}\right)S_{inst}$$</div>
+<div><p>Les transformateurs, de puissance totale $S_{inst}$ et de réactance réduite $x$, perdent un peu de puissance active et consomment du réactif. En décharge :</p>
+$$\left\{\begin{aligned}P_{PDL}&=P_{PCS}-\chute{\Delta P}\\Q_{PDL}&=Q_{PCS}-x\,\frac{S^2}{S_{inst}}\left(\frac{\tension{U_n}}{\tension U}\right)^2\end{aligned}\right.$$
+<p>$\Delta P$ vaut 0,15 % à vide et 1,35 % de plus à pleine charge.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil, PI = Math.PI;
+const B = Banc({
+  reglages: [
+    { id: "q", nom: "Exigence au point de livraison", val: "hta", choix: [["hta", "HTA : −0,35 à +0,40 P"], ["htb", "HTB : −0,35 à +0,32 P"], ["zero", "P seule"]] },
+    { id: "P", nom: "Puissance garantie", min: 1, max: 100, pas: 1, val: 5, unite: "MW" },
+    { id: "k", nom: "PCS installés", min: 90, max: 150, pas: 1, val: 118, texte: v => nombre(v / 100, 2) + " × P" },
+    { id: "x", nom: "Réactance des transformateurs x", min: 4, max: 25, pas: 1, val: 7, unite: "%" },
+    { id: "u", nom: "Tension du réseau", min: 90, max: 110, pas: 1, val: 100, texte: v => v + " % de U<sub>n</sub>" },
+    { id: "t", nom: "Température de l’air", min: 20, max: 50, pas: 1, val: 35, unite: "°C" }
+  ], maj
+});
+const dit = B.ajouter(B.dit());
+const g = graphe({ titre: "Domaine P-Q au point de livraison", h: 330, ny: "Q (Mvar), fournie en haut", nx: "charge ← P (MW) → décharge", carre: true, hmax: 430, fixe: true });
+const gs = graphe({ titre: "Puissance apparente à installer selon x", h: 330, ny: "MVA", nx: "réactance des transformateurs (%)", fixe: true });
+B.cote2(g, gs);
+const mes = B.ajouter(B.mesures([["s", "PCS installés"], ["d", "Disponible aux PCS"], ["n", "Minimum à installer"], ["f", "Marge"], ["qt", "Réactif pris par les transformateurs"]]));
+
+const pertes = (S, Si) => (.0015 + .0135 * (S / Si) ** 2) * Si;
+const kt = t => t > 40 ? 1 - .0072 * (t - 40) : 1;
+const bornes = { hta: [-.35, .4], htb: [-.35, .32], zero: [0] };
+// Point de livraison → PCS : puissance apparente que les PCS doivent fournir pour (P, Q)
+function auPCS(P, Q, Si, x, u) {
+  let S = Math.hypot(P, Q);
+  for (let i = 0; i < 40; i++) S = Math.hypot(P + pertes(S, Si), Q + x * S * S / Si / u / u);
+  return S;
+}
+const coins = p => { const q = bornes[p.q]; return [1, -1].flatMap(s => q.map(k => [s * p.P, k * p.P])); };
+// Plus petite puissance installée qui tient tous les coins
+function minimum(p, x) {
+  const u = p.u / 100, d = kt(p.t) * Math.min(1, u), tient = Si => coins(p).every(([P, Q]) => auPCS(P, Q, Si, x, u) <= d * Si);
+  let a = .8 * p.P, b = 3 * p.P; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; tient(m) ? b = m : a = m; } return b;
+}
+function maj(p) {
+  const u = p.u / 100, x = p.x / 100, Si = p.k / 100 * p.P, S = kt(p.t) * Math.min(1, u) * Si;
+  const T = Array.from({ length: 181 }, (_, i) => i * PI / 90), qt = x * S * S / Si / u / u;
+  const Px = T.map(t => S * Math.cos(t) - pertes(S, Si)), Qx = T.map(t => S * Math.sin(t) - qt);
+  const c = coins(p), etat = c.map(([P, Q]) => auPCS(P, Q, Si, x, u) <= S * 1.0005), m = 1.3 * p.P, tous = etat.every(Boolean);
+  const [qa, qb] = bornes[p.q], cadre = p.q !== "zero" ? { x: [-1, 1, 1, -1, -1].map(v => v * p.P), y: [qa, qa, qb, qb, qa].map(v => v * p.P) } : { x: [-p.P, p.P], y: [0, 0] };
+  g.maj({ x: [-m, m], y: [-m, m * .95], courbes: [
+    { x: T.map(t => S * Math.cos(t)), y: T.map(t => S * Math.sin(t)), c: "doux", nom: "aux bornes des PCS", tirets: 1, fin: 1 },
+    { x: Px, y: Qx, c: "puissance", nom: "au point de livraison" }, { ...cadre, c: "encre", nom: "exigé" }],
+    points: c.map(([P, Q], i) => ({ x: P, y: Q, c: etat[i] ? "puissance" : "courant", nom: etat[i] ? "" : "hors domaine" })) });
+  const xs = Array.from({ length: 22 }, (_, i) => 4 + i), ys = xs.map(v => minimum(p, v / 100)), mini = minimum(p, x);
+  gs.maj({ x: [4, 25], y: [.9 * p.P, Math.max(1.55 * p.P, 1.05 * ys[21])], courbes: [{ x: xs, y: ys, c: "tension", nom: "minimum pour tenir l’exigence" }], droites: [{ y: Si, c: "encre", nom: "installé" }], points: [{ x: p.x, y: Si, c: tous ? "puissance" : "courant" }] });
+  const qp = x * auPCS(p.P, 0, Si, x, u) ** 2 / Si / u / u;
+  mes.maj({ s: nombre(Si, 1) + " MVA", d: nombre(S, 1) + " MVA", n: nombre(mini, 1) + " MVA", f: (Si >= mini ? "+ " : "− ") + nombre(100 * Math.abs(Si / mini - 1), 0) + " %", qt: nombre(qp, 1) + " Mvar à P" });
+  const bas = c.map(([P, Q], i) => !etat[i] && Q > 0).some(Boolean);
+  dit.maj(tous ? `Les ${nombre(Si, 1)} MVA suffisent. Le domaine disponible est décalé vers le bas : ce sont les transformateurs qui consomment du réactif.`
+    : p.q === "zero" ? `Il manque des MVA : même sans réactif demandé, les PCS doivent couvrir les pertes et le réactif des transformateurs.`
+    : `${bas ? "Fournir du réactif à pleine puissance est le cas le plus dur : les PCS donnent celui du réseau et celui des transformateurs. " : ""}Il faut au moins ${nombre(mini, 1)} MVA de PCS.`, !tous);
+}
+B.demarrer();
+</script>
+</body>
+</html>

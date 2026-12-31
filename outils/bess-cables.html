@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Où faire passer la puissance</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Où faire passer la puissance</h1>
+<p class="chapeau">La même puissance, sur la même distance, dans trois liaisons : bus continu, basse tension alternative et HTA. À densité de courant égale, seule la tension compte.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Conducteurs en aluminium à 90 °C, $\rho=0{,}036$ Ω·mm²/m, densité de courant $J$ choisie, $\cos\varphi=0{,}95$. En divisant les pertes par la puissance, la section disparaît :</p>
+$$\left\{\begin{aligned}\text{continu : }&\frac{\chute{\Delta P}}{P}=\frac{2\,\rho\,L\,J}{\tension V}\\\text{triphasé : }&\frac{\chute{\Delta P}}{P}=\frac{\sqrt3\,\rho\,L\,J}{\tension U\cos\varphi}\end{aligned}\right.$$</div>
+<div><p>En HTA, la section doit aussi tenir le court-circuit du réseau, 12,5 kA pendant 1 s, sans dépasser 250 °C ($k=94$ A·√s/mm² pour l’aluminium isolé au PR) :</p>
+$$S\ge\frac{\courant{I_{cc}}\sqrt t}{k}=133\ \text{mm}^2$$
+<p>L’outil prend donc 150 mm² au minimum en HTA. Masse d’aluminium : 2,7 kg/dm³, sans l’isolant.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil, RHO = .0363, COS = .95;
+const L3 = [
+  { id: "dc", nom: "Continu, 1300 V", u: 1300, n: 2, k: 2 / 1300, i: P => P / 1300, c: "tension" },
+  { id: "bt", nom: "Alternatif, 690 V", u: 690, n: 3, k: Math.sqrt(3) / 690 / COS, i: P => P / Math.sqrt(3) / 690 / COS, c: "chute" },
+  { id: "hta", nom: "HTA, 20 kV", u: 20000, n: 3, k: Math.sqrt(3) / 20000 / COS, i: P => P / Math.sqrt(3) / 20000 / COS, c: "puissance", min: 150 }];
+const B = Banc({
+  reglages: [
+    { id: "P", nom: "Puissance transportée", min: .5, max: 12, pas: .5, val: 5, dec: 1, unite: "MW" },
+    { id: "L", nom: "Longueur de la liaison", min: 5, max: 500, pas: 5, val: 50, unite: "m" },
+    { id: "J", nom: "Densité de courant", min: .4, max: 2, pas: .1, val: 1, dec: 1, unite: "A/mm²" },
+    { id: "h", nom: "Heures par an à pleine puissance", min: 250, max: 3000, pas: 50, val: 1400, unite: "h" }
+  ], maj
+});
+const dit = B.ajouter(B.dit());
+const tab = document.createElement("div"); tab.className = "defile"; tab.style.gridColumn = "1/-1"; B.ajouter(tab);
+const g = graphe({ titre: "Pertes en ligne selon la longueur", h: 250, ny: "%", nx: "longueur (m)", unite: "%", dec: 2, curseur: 50 });
+const gb = graphe({ titre: "Aluminium à poser, par kilomètre et par MW", h: 250, ny: "tonnes", fixe: true, dec: 1, gx: [[0, "Continu"], [1, "690 V"], [2, "20 kV"]] });
+B.cote2(g, gb);
+function maj(p) {
+  const P = p.P * 1e6, r = L3.map(l => { const I = l.i(P), S = Math.max(I / p.J, l.min || 0), J = I / S, perte = RHO * J * p.L * l.k, m = l.n * S * p.L * 2.7e-3; return { ...l, I, S, J, perte, m, e: perte * p.P * p.h }; });
+  tab.innerHTML = `<table class="stack" style="margin:0"><thead><tr><th>Liaison</th><th>Courant</th><th>Aluminium par conducteur</th><th>Masse posée</th><th>Pertes</th><th>Énergie perdue</th></tr></thead><tbody>${r.map(l =>
+    `<tr><td>${l.nom}</td><td data-l="Courant">${nombre(l.I, 0)} A</td><td data-l="Section">${nombre(l.S, 0)} mm²</td><td data-l="Masse">${nombre(l.m, 0)} kg</td><td data-l="Pertes">${nombre(100 * l.perte, 2)} %</td><td data-l="Énergie">${nombre(l.e, l.e < 10 ? 1 : 0)} MWh/an</td></tr>`).join("")}</tbody></table>`;
+  const X = Array.from({ length: 101 }, (_, i) => 5 * i);
+  g.maj({ x: [0, 500], y: [0, Math.max(1, Math.ceil(100 * RHO * p.J * 500 * L3[1].k))], courbes: r.map((l, i) => ({ x: X, y: X.map(x => 100 * RHO * l.J * x * l.k), c: l.c, nom: l.nom, tirets: [0, 1, "2 5"][i] })) });
+  g.curseur(p.L);
+  const t = r.map(l => l.m / p.L * 1000 / p.P / 1000);
+  gb.maj({ x: [-.6, 2.6], y: [0, 1.15 * Math.max(...t)], barres: r.map((l, i) => ({ x: i, y: t[i], c: l.c, l: 44 })), points: [] });
+  const [dc, bt, h] = r;
+  dit.maj(p.L > 100 ? `Sur ${p.L} m, la liaison en 690 V perdrait ${nombre(100 * bt.perte, 1)} % et demanderait ${nombre(bt.m / 1000, 1)} t d’aluminium. Au-delà de quelques dizaines de mètres, on passe en HTA.`
+    : `Pour ${nombre(p.P, 1)} MW, il faut ${nombre(bt.I, 0)} A en 690 V et seulement ${nombre(h.I, 0)} A en 20 kV. On place donc le transformateur au pied des conteneurs, et la HTA fait la distance.`, p.L > 100);
+}
+B.demarrer();
+</script>
+</body>
+</html>

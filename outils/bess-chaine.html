@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De la cellule au réseau</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>De la cellule au réseau</h1>
+<p class="chapeau">Touche un élément du schéma : ce qu’il fait, ses ordres de grandeur, et ce qu’il faut demander à son fournisseur.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Les valeurs suivent un conteneur courant de 5 MWh et 2,5 MW : cellules LFP de 314 Ah, packs de 104 cellules en série, racks de 4 packs, 12 racks en parallèle, onduleur à 690 V, transformateur vers 20 kV.</p></div>
+<div><p>Les courants sont calculés à la puissance nominale, avec un facteur de puissance de 1 :</p>
+$$\courant{I_{DC}}=\frac P{\tension V}\qquad\courant{I_{AC}}=\frac P{\sqrt3\,\tension U}$$</div>
+</section>
+</main>
+<script>
+const { Banc } = Outil;
+const INFOS = {
+  cellule: ["Cellule", "3,2 V", "Elle stocke l’énergie. C’est une boîte en aluminium de 5,6 kg : tout le reste l’assemble, la refroidit, la protège ou la convertit.", ["2,5 à 3,65 V", "1,0 kWh", "157 A", "Fournisseur de batteries"], ["Combien de cycles garantis, à quel régime et à quelle température ?", "Quel fabricant de cellules, et peut-il changer en cours de projet ?", "Quels résultats aux essais de propagation thermique ?"]],
+  pack: ["Pack", "333 V", "Il réunit 104 cellules en série dans un tiroir posé sur une plaque froide. Son électronique mesure chaque tension et équilibre les cellules.", ["333 V", "104 kWh", "157 A", "Fournisseur de batteries"], ["Combien de sondes de température par pack ?", "Peut-on remplacer un pack sans arrêter le conteneur ?"]],
+  rack: ["Rack", "1331 V", "Quatre packs en série donnent la tension du bus continu. Le coffret du rack contient ses fusibles et ses contacteurs : il peut s’isoler seul.", ["1040 à 1498 V", "418 kWh", "157 A", "Fournisseur de batteries"], ["Quel courant de court-circuit un rack peut-il fournir ?", "Qui coupe quoi : jusqu’à quel courant le contacteur, à partir de quel courant le fusible ?"]],
+  conteneur: ["Conteneur", "5 MWh", "Douze racks en parallèle, le refroidissement liquide, la détection incendie et l’évacuation des gaz, dans 20 pieds et 43 tonnes.", ["1331 V", "5,0 MWh, 2,5 MW", "1880 A", "Fournisseur de batteries"], ["Quelle énergie garantie, année par année, et mesurée où ?", "Combien consomment les auxiliaires, à l’arrêt et en service ?", "Quel bruit à 10 m, ventilateurs à fond ?"]],
+  pcs: ["PCS", "690 V", "L’onduleur bidirectionnel convertit le continu en alternatif et règle P et Q. Il est central (plusieurs MVA) ou réparti, un petit onduleur par rack.", ["690 V alternatif", "2,5 MVA", "2090 A", "Fournisseur du PCS, ou des batteries si intégré"], ["Quelle puissance apparente à 45 °C et sous 0,9 U ?", "Quel rendement à 25 % et à 100 % de charge ?", "Suit-il le réseau, ou sait-il aussi le former ?"]],
+  transfo: ["Transfo", "20 kV", "Il élève la tension au plus près du PCS, et isole le bus continu du réseau. Il est souvent livré sur un châssis avec ses cellules HTA.", ["690 V / 20 kV", "2,5 à 5 MVA", "72 A côté HTA", "Balance of Plant, ou fournisseur du PCS"], ["Quelles pertes à vide et en charge, en watts ?", "Quel couplage, et quel écran entre enroulements ?", "Où va l’huile en cas de fuite ?"]],
+  poste: ["Poste", "20 kV", "Le poste de livraison sépare le site du réseau public : comptage, protection générale, protection de découplage, télécommande du gestionnaire de réseau.", ["20 kV", "jusqu’à 12 MW en HTA", "144 A pour 5 MW", "Balance of Plant"], ["Quel type de protection de découplage demande le gestionnaire de réseau ?", "Où est la limite de propriété, et qui règle les relais ?"]],
+  reseau: ["Réseau", "20 à 400 kV", "Enedis jusqu’à 12 MW, RTE au-dessus. Il fixe les exigences de réactif, de tenue aux creux de tension et de fréquence.", ["20 kV, puis 63 kV et plus", "0,25 à 12 MW en HTA", "selon la tension", "Gestionnaire de réseau"], ["À quelle date et à quel prix le raccordement est-il promis ?", "Y a-t-il des heures interdites d’injection ou de soutirage ?"]],
+  bms: ["BMS", "", "Il protège la batterie : il mesure chaque cellule, estime l’état de charge, équilibre, et ouvre les contacteurs si une limite est franchie. Il a toujours le dernier mot.", ["chaque cellule", "limites de P et état de charge", "de 10 ms à la seconde", "Fournisseur de batteries"], ["Quelle erreur garantie sur l’état de charge ?", "Qui a accès aux données de chaque cellule, et pendant combien d’années ?"]],
+  ppc: ["PPC", "", "Le contrôleur de centrale tient P et Q au point de livraison : il répartit les consignes entre les PCS et compense les pertes jusqu’au compteur.", ["point de livraison", "consignes de P et Q", "environ 100 ms", "Balance of Plant"], ["Quel temps de réponse total, de l’ordre du réseau jusqu’au compteur ?", "Est-il déjà qualifié pour la réserve de fréquence ?"]],
+  ems: ["EMS et SCADA", "", "L’EMS décide quand charger ou décharger, selon les prix, les réserves vendues et l’usure. Le SCADA affiche, enregistre, alerte et télécommande.", ["tout le site", "programme de marche", "de la minute au jour", "Exploitant, optimiseur ou Balance of Plant"], ["Quels protocoles et quelles données sont ouverts ?", "Qui est responsable si une consigne use la batterie hors garantie ?"]]
+};
+const ORDRE = ["cellule", "pack", "rack", "conteneur", "pcs", "transfo", "poste", "reseau"];
+const B = Banc({ reglages: [{ id: "e", nom: "Élément", val: "cellule", choix: Object.entries(INFOS).map(([k, v]) => [k, v[0]]) }], maj });
+// Icônes, centrées en (0, 0), dans un carré de 60
+const ICONES = {
+  cellule: `<path d="M-13 -18h26v44h-26zM-7 -18v-5h5v5M2 -18v-5h5v5"/>`,
+  pack: `<path d="M-28 -10h56v24h-56z${[-20, -12, -4, 4, 12, 20].map(x => `M${x} -10v24`).join("")}"/>`,
+  rack: `<path d="M-15 -28h30v56h-30zM-15 -14h30M-15 0h30M-15 14h30M-4 -21h8M-4 -7h8M-4 7h8M-4 21h8"/>`,
+  conteneur: `<path d="M-32 -18h64v36h-64z${[-24, -16, -8, 0, 8, 16, 24].map(x => `M${x} -18v36`).join("")}"/>`,
+  pcs: `<path d="M-22 -22h44v44h-44zM-22 22L22 -22M-15 -13h12M-15 -8h12"/><path d="M3 11c2.500 -5 5 -5 7 0s4.500 5 7 0"/>`,
+  transfo: `<circle cx="-9" cy="0" r="16"/><circle cx="9" cy="0" r="16"/>`,
+  poste: `<path d="M-24 24v-34l24 -14l24 14v34zM-14 8h8l12 -10M8 8h6M5 4l6 8M11 4l-6 8"/>`,
+  reseau: `<path d="M0 -28L-15 28M0 -28L15 28M-20 -10h40M-16 4h32M-9 10L12 26M9 10L-12 26"/>`
+};
+let choisi = "cellule", L = 0;
+const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1"; f.innerHTML = `<svg class="gr" role="group" aria-label="Chaîne complète, de la cellule au réseau"></svg>`;
+const s = f.firstChild; B.ajouter(f);
+const fiche = document.createElement("div"); fiche.style.gridColumn = "1/-1"; B.ajouter(fiche);
+const mes = B.ajouter(B.mesures([["v", "Tension"], ["e", "Énergie ou puissance"], ["i", "Courant"], ["q", "Lot habituel"]]));
+function tracer() {
+  if (!L) return;
+  const n = L > 620 ? 8 : 4, w = L / n, H = 176, pas = n === 8 ? 0 : 176, bloc = (k, x, y, l, h, t) => `<g data-e="${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="4" style="fill:${k === choisi ? "var(--resultat)" : "var(--fond)"};stroke:${k === choisi ? "var(--bandeau)" : "transparent"};stroke-width:2.5"/>${t}</g>`;
+  let t = "";
+  ORDRE.forEach((k, i) => {
+    const c = i % n, r = Math.floor(i / n), x = c * w, y = 34 + r * pas, m = x + w / 2, [nom, val] = INFOS[k];
+    t += bloc(k, x + 2, y, w - 4, 112, `<g transform="translate(${m} ${y + 38}) scale(${Math.min(1, w / 88)})" style="stroke:var(--encre);stroke-width:2;fill:none">${ICONES[k]}</g><text x="${m}" y="${y + 84}" text-anchor="middle" style="fill:var(--encre);font-weight:600;font-size:${w < 86 ? 13 : 15}px">${nom}</text><text x="${m}" y="${y + 102}" text-anchor="middle" style="font-size:13px">${val}</text>`);
+    if (c < n - 1) t += `<path class="c-${i < 4 ? "tension" : "courant"}" stroke-width="2" d="M${x + w - 7} ${y + 38}h14"/>`;
+  });
+  const bande = (k, a, b, y, c) => { const x = a * w + 4, l = (b - a) * w - 8; return bloc(k, x, y, l, 26, `<path class="c-${c}" stroke-width="2" d="M${x + 2} ${y + 13}h${l / 2 - (k === "ems" ? 70 : 34)}M${x + l - 2} ${y + 13}h${-(l / 2 - (k === "ems" ? 70 : 34))}M${x + 2} ${y + 7}v12M${x + l - 2} ${y + 7}v12"/><text x="${x + l / 2}" y="${y + 18}" text-anchor="middle" style="fill:var(--encre);font-weight:600">${INFOS[k][0]}</text>`); };
+  t += bande("ems", 0, n, 2, "doux") + bande("bms", 0, 4, 150, "tension") + (n === 8 ? bande("ppc", 4, 7, 150, "courant") : bande("ppc", 0, 3, 150 + pas, "courant"));
+  s.setAttribute("viewBox", `0 0 ${L} ${H + pas + 4}`); s.style.height = H + pas + 4 + "px"; s.innerHTML = t;
+}
+s.addEventListener("click", e => { const g = e.target.closest("[data-e]"); if (g) B.regler("e", g.dataset.e); });
+new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; tracer(); } }).observe(f);
+function maj(p) {
+  choisi = p.e; tracer(); const [nom, , role, m, q] = INFOS[p.e], com = ["bms", "ppc", "ems"].includes(p.e);
+  fiche.innerHTML = `<h3 style="margin:0 0 2px">${nom}</h3><p style="margin:4px 0 8px">${role}</p><p style="margin:8px 0 2px"><b>À demander</b></p><ul style="margin:2px 0">${q.map(x => `<li>${x}</li>`).join("")}</ul>`;
+  mes.nom("v", com ? "Ce qu’il surveille" : "Tension"); mes.nom("e", com ? "Ce qu’il règle" : "Énergie ou puissance"); mes.nom("i", com ? "Temps de réaction" : "Courant");
+  mes.maj({ v: m[0], e: m[1], i: m[2], q: m[3] });
+}
+B.demarrer();
+</script>
+</body>
+</html>

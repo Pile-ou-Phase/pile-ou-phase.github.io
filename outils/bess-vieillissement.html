@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" class="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vieillir, surdimensionner ou augmenter</title>
+<link rel="stylesheet" href="../commun/fiche.css">
+<link rel="stylesheet" href="../commun/outils.css">
+<script src="../commun/fiche.js"></script>
+<script src="../commun/outils.js"></script>
+</head>
+<body>
+<main>
+<h1>Vieillir, surdimensionner ou augmenter</h1>
+<p class="chapeau">Règle l’usage de la batterie et regarde ce qui l’use. Puis compare deux façons de tenir l’énergie promise : tout installer au départ, ou rajouter des batteries en cours de route.</p>
+<div id="banc"></div>
+<section class="modele">
+<h2>Le modèle utilisé</h2>
+<div><p>Pertes de capacité ajustées sur des essais de cellules LFP Sony US26650, publiées en 2018 et 2020 et reprises du logiciel libre SimSES. $t$ en secondes, $T$ en kelvins, $c$ régime en C, $N$ nombre de cycles équivalents :</p>
+$$\left\{\begin{aligned}Q_{cal}&=k(T)\left[2{,}86\,(SOC-0{,}5)^3+0{,}602\right]\sqrt t\\Q_{cyc}&=\tfrac{(0{,}063\,c+0{,}097)\left[4{,}03\,(DOD-0{,}6)^3+1{,}09\right]}{100}\sqrt N\end{aligned}\right.$$
+$$k(T)=1{,}257\cdot10^{-5}\,\exp\!\left[-\tfrac{17126}{8{,}314}\left(\tfrac1T-\tfrac1{298{,}15}\right)\right]$$</div>
+<div><p>Ce modèle montre des tendances. Une grosse cellule récente est annoncée pour 10 000 cycles à 70 % de capacité, soit mieux que ces cellules d’essai. Dans un projet, on remplace la courbe par celle que le fournisseur <b>garantit</b>.</p>
+<p>Coûts : prix des batteries de 1 aujourd’hui, en baisse chaque année, dépenses futures ramenées à aujourd’hui avec un taux de 7 %, forfait de chantier de 3 % à chaque ajout. On rajoute des blocs quand l’énergie disponible passe sous l’énergie promise ; chaque bloc vieillit depuis sa pose.</p></div>
+</section>
+</main>
+<script>
+const { Banc, graphe, nombre } = Outil, AN = 365.25 * 86400, TAUX = .07;
+const B = Banc({
+  reglages: [
+    { id: "T", nom: "Température des cellules", min: 15, max: 45, pas: 1, val: 25, unite: "°C" },
+    { id: "soc", nom: "État de charge moyen", min: 20, max: 90, pas: 5, val: 50, unite: "%" },
+    { id: "n", nom: "Cycles par jour", min: 0, max: 2, pas: .1, val: 1, dec: 1 },
+    { id: "dod", nom: "Profondeur des cycles", min: 20, max: 100, pas: 5, val: 95, unite: "%" },
+    { id: "D", nom: "Durée du contrat", min: 5, max: 20, pas: 1, val: 15, unite: "ans" },
+    { id: "b", nom: "Baisse du prix des batteries", min: -5, max: 12, pas: 1, val: 4, unite: "%/an" }
+  ], maj
+});
+const dit = B.ajouter(B.dit());
+const gs = graphe({ titre: "État de santé (SOH)", h: 270, ny: "%", nx: "années", unite: "%", dec: 0, curseur: 10 });
+const ge = graphe({ titre: "Énergie disponible, pour 100 promis", h: 270, nx: "années", dec: 0, curseur: 10 });
+B.cote2(gs, ge);
+const mes = B.ajouter(B.mesures([["fin", "SOH en fin de contrat"], ["part", "Part due au temps seul"], ["s", "Surdimensionner : à installer"], ["cs", "Coût des batteries"], ["a", "Augmenter : à installer au départ"], ["ca", "Coût des batteries, actualisé"]]));
+
+const qcal = (p, a) => 1.2571e-5 * Math.exp(-17126 / 8.3145 * (1 / (p.T + 273.15) - 1 / 298.15)) * (2.8575 * (p.soc / 100 - .5) ** 3 + .60225) * Math.sqrt(a * AN);
+const qcyc = (p, a) => (.063 * .5 + .0971) * (4.0253 * (p.dod / 100 - .6) ** 3 + 1.0923) * Math.sqrt(p.n * 365.25 * a * p.dod / 100) / 100;
+const soh = (p, a) => Math.max(0, 1 - qcal(p, a) - qcyc(p, a));
+// Augmentation : blocs [année de pose, énergie], posés pour tenir quelques années de plus à chaque fois
+function augmenter(p, fois) {
+  const pose = Array.from({ length: fois + 1 }, (_, i) => p.D * i / (fois + 1)), blocs = [];
+  pose.forEach((a, i) => { const fin = i < fois ? pose[i + 1] : p.D, reste = blocs.reduce((s, [d, e]) => s + e * soh(p, fin - d), 0); blocs.push([a, Math.max(0, 1 - reste) / soh(p, fin - a)]); });
+  return blocs;
+}
+const CHANTIER = .03;   // forfait par ajout, en part du coût des batteries promises
+const cout = (p, blocs) => blocs.reduce((s, [a, e]) => s + (e * (1 - p.b / 100) ** a + (a ? CHANTIER : 0)) / (1 + TAUX) ** a, 0);
+function maj(p) {
+  const X = Array.from({ length: 20 * p.D + 1 }, (_, i) => i / 20), fin = soh(p, p.D), sur = 1 / fin;
+  gs.maj({ x: [0, p.D], y: [40, 100], courbes: [
+    { x: X, y: X.map(a => 100 * (1 - qcal(p, a))), c: "tension", nom: "temps seul", tirets: 1 }, { x: X, y: X.map(a => 100 * (1 - qcyc(p, a))), c: "chute", nom: "cycles seuls", tirets: "2 5" },
+    { x: X, y: X.map(a => 100 * soh(p, a)), c: "encre", nom: "total" }] });
+  const plans = [1, 2, 3].map(f => augmenter(p, f)), best = plans.reduce((a, b) => cout(p, b) < cout(p, a) - .004 ? b : a), dispo = a => best.reduce((s, [d, e]) => s + (a >= d ? e * soh(p, a - d) : 0), 0);
+  const YA = X.map(a => 100 * dispo(a)), haut = 10 * Math.ceil(10.5 * sur);
+  ge.maj({ x: [0, p.D], y: [60, Math.max(130, haut)], courbes: [{ x: X, y: X.map(a => 100 * sur * soh(p, a)), c: "bandeau", nom: "surdimensionner" }, { x: X, y: YA, c: "puissance", nom: "augmenter" }], droites: [{ y: 100, c: "encre", nom: "promis" }] });
+  const cs = sur, ca = cout(p, best), gain = 100 * (1 - ca / cs), t = qcal(p, p.D) / (qcal(p, p.D) + qcyc(p, p.D));
+  mes.maj({ fin: nombre(100 * fin, 0) + " %", part: nombre(100 * t, 0) + " %", s: nombre(100 * sur, 0) + " %", cs: nombre(100 * cs, 0), a: nombre(100 * best[0][1], 0) + " %", ca: nombre(100 * ca, 0) + (best.length > 2 ? ` (${best.length - 1} ajouts)` : " (1 ajout)") });
+  dit.maj(p.T >= 35 ? `À ${p.T} °C, le temps seul coûte déjà ${nombre(100 * qcal(p, p.D), 0)} points de capacité. Refroidir consomme de l’énergie, mais protège l’actif.`
+    : p.n === 0 ? "Sans aucun cycle, la batterie vieillit quand même : c’est le vieillissement calendaire."
+    : gain > 2 ? `Augmenter coûte ici ${nombre(gain, 0)} % de moins en batteries. Il faut encore réserver la place, prévoir de nouveaux PCS et arrêter une partie du site pendant les travaux.`
+    : `Les deux solutions se valent ici : surdimensionner évite un second chantier. Le modèle ne compte que les batteries.`, p.T >= 35);
+}
+B.demarrer();
+</script>
+</body>
+</html>
