@@ -28,7 +28,7 @@ $$\dot v_C=\underbrace{-\tfrac1{RC}}_{[A]}v_C+\underbrace{\tfrac1{RC}}_{[B]}v_1\
 <p>On retrouve la fonction de transfert en passant en Laplace. Pour le RC, avec <span class="nw">$\tau=RC$ :</span></p>
 $$\left(p+\tfrac1\tau\right)V_C=\tfrac1\tau V_1$$$$\frac{V_2(p)}{V_1(p)}=\frac1{1+\tau p}$$
 <p>Le cas général suit le même chemin. Avec des conditions initiales nulles, <span class="nw">$p\underline X=[A]\underline X+[B]\underline U$.</span> On regroupe, sans oublier la matrice identité : <span class="nw">$(p[I]-[A])\underline X=[B]\underline U$.</span> On multiplie à gauche par l'inverse, puis par <span class="nw">$[C]$ :</span></p>
-<div class="formule"><div class="resultat">$$[H(p)]=[C]\,(p[I]-[A])^{-1}[B]$$</div><ul class="ou"><li><span class="nw">$[H(p)]$ :</span> matrice de transfert</li><li><span class="nw">$p$ :</span> variable de Laplace (s⁻¹)</li><li><span class="nw">$[I]$ :</span> matrice identité</li></ul></div>
+<div class="formule"><div class="resultat">$$[H(p)]=[C]\,(p[I]-[A])^{-1}[B]$$</div><ul class="ou"><li><span class="nw">$[H(p)]$ :</span> matrice de transfert</li><li><span class="nw">$p$ :</span> variable de Laplace (s⁻¹)</li><li><span class="nw">$[I]$ :</span> matrice identité</li><li><span class="nw">$[A]$,</span> <span class="nw">$[B]$,</span> <span class="nw">$[C]$ :</span> matrices d’état, de commande et de sortie</li></ul></div>
 <p>L'ordre compte : $C$ à gauche, $B$ à droite. Les pôles sont les valeurs propres de <span class="nw">$[A]$ ;</span> le système est stable si leurs parties réelles sont négatives.</p>
 
 <h2>Vers la commande du STATCOM</h2>
