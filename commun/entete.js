@@ -40,8 +40,43 @@
     // Copie du site pour le lire sans réseau (sw.js, à la racine)
     const base = new URL(racine);
     if (navigator.serviceWorker && base.origin === location.origin) navigator.serviceWorker.register(new URL("sw.js", base)).catch(() => {});
+    try { compter(SITE, base); } catch {}
     return h;
   };
+  // Visites : une par page. L'accueil change de vue sans changer de page, chaque vue y est donc comptée à part.
+  // Les mots cherchés ne sont jamais envoyés. Si le compteur est bloqué ou en panne, le site marche pareil.
+  function compter(SITE, base) {
+    if (!SITE.compteur || base.origin !== location.origin) return;
+    const page = new URL(document.baseURI).pathname, accueil = page === base.pathname || page === base.pathname + "index.html";
+    const lire = () => {
+      if (!accueil) { try { return decodeURIComponent(page); } catch { return page; } }
+      const [, vue, arg] = location.hash.split("/");
+      return base.pathname + (vue === "matiere" || vue === "type" ? "#/" + vue + "/" + (arg || "") : vue === "recherche" || vue === "index" ? "#/" + vue : "");
+    };
+    const dehors = document.referrer && !document.referrer.startsWith(location.origin + "/") ? document.referrer : "";
+    let dernier;
+    const envoyer = () => {
+      const path = lire();
+      if (path === dernier) return;
+      const title = path.endsWith("#/recherche") ? "Recherche" : document.title;
+      try { window.goatcounter.count({ path, title, referrer: dernier === undefined ? dehors : "" }); } catch {}
+      dernier = path;
+    };
+    window.goatcounter = { no_onload: true, no_events: true, endpoint: SITE.compteur };
+    const s = document.createElement("script");
+    s.async = true; s.src = new URL("commun/compteur.js", base);
+    s.onload = () => {
+      const g = window.goatcounter, donnees = g.get_data;
+      g.get_data = v => ({ ...donnees(v), q: "" });   // sans la fin de l'adresse, qui contient le mot cherché (?mot=…)
+      const debut = () => {
+        if (document.visibilityState !== "visible") return document.addEventListener("visibilitychange", debut, { once: true });
+        envoyer();
+        if (accueil) addEventListener("hashchange", () => setTimeout(envoyer));   // après le changement de titre
+      };
+      if (document.readyState === "complete") setTimeout(debut); else addEventListener("load", () => setTimeout(debut));
+    };
+    document.head.append(s);
+  }
   // Adresse de chaque section d'un cours (Cours.html#nom-du-titre), la même pour le cours et pour la recherche
   window.ancres = titres => {
     const pris = new Set(titres.map(h => h.id).filter(Boolean));

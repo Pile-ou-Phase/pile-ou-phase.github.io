@@ -3,6 +3,7 @@
 window.SITE = {
   nom: "Pile ou Phase",
   sousTitre: "génie électrique",
+  compteur: "https://pile-ou-phase.goatcounter.com/count",   // visites du site (GoatCounter, sans cookies) ; vide : rien n'est compté
   pied: "Consultation libre. Reproduction interdite sans mon accord.",
   titreAccueil: "Apprendre le génie électrique",
   texteAccueil: "Des cours rangés par matière, avec des schémas à manipuler, de la loi des mailles à la commande des moteurs.",
