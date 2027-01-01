@@ -17,14 +17,17 @@
 <section class="modele">
 <h2>Le modèle utilisé</h2>
 <div><p>Pertes d’un étage dans un sens, en fraction de l’énergie qui le traverse, à la charge $\lambda=P/P_n$. La batterie suit $1-0{,}10\,\lambda/d$ sur un aller-retour, où $d$ est sa durée en heures (95 % à 0,5P, valeur d’une fiche de cellule).</p>
-$$\begin{aligned}\text{PCS : }&\frac{0{,}15+0{,}5\lambda+0{,}85\lambda^2}{\lambda}\ \%\\[2pt]\text{transfo HTA : }&\frac{0{,}065+0{,}75\lambda^2}{\lambda}\ \%\\[2pt]\text{transfo HTB : }&\frac{0{,}04+0{,}45\lambda^2}{\lambda}\ \%\end{aligned}$$</div>
-<div><p>Câbles continus et câbles HTA : 0,3 % chacun à pleine charge, en proportion de $\lambda$. Les auxiliaires (refroidissement, pompes, commande) consomment une puissance moyenne constante, jour et nuit. Un cycle échange 5 MWh par conteneur.</p>
-$$\eta_{AR}=\frac{E_{rendue}}{E_{achetée}+E_{aux}}$$
+$$\begin{aligned}\text{PCS : }&\frac{0{,}15+0{,}5\lambda+0{,}85\lambda^2}{\lambda}\ \%\\[2pt]\text{transfo HTA : }&0{,}75\,\lambda\ \%\qquad\text{transfo HTB : }0{,}45\,\lambda\ \%\end{aligned}$$
+<p>Un transformateur sous tension consomme aussi à vide, 24 h sur 24 : 0,065 % de $P_n$ en HTA et 0,04 % en HTB.</p></div>
+<div><p>Câbles continus et câbles HTA : 0,3 % chacun à pleine charge, en proportion de $\lambda$. Les auxiliaires (refroidissement, pompes, commande) consomment une puissance moyenne constante, jour et nuit. Un cycle échange 5 MWh par conteneur et dure $2\,d/\lambda$ : à faible puissance, le nombre de cycles par jour est limité par les 24 h.</p>
+$$\eta_{AR}=\frac{E_{rendue}}{E_{achetée}+E_{vide}+E_{aux}}$$
 <p>Le PCS du modèle atteint 98,8 % au mieux et 98,5 % à pleine charge, comme les fiches des onduleurs centraux. Le transformateur HTA suit les pertes maximales du règlement européen 548/2014 (1575 W à vide et 18 500 W en charge pour 2500 kVA).</p></div>
 </section>
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil, E0 = 5;   // MWh échangés par conteneur et par cycle, au cœur des cellules
+let lignes = [], pas = [], tps = 99;   // étages, ordre de passage de l'énergie, avance de l'animation en secondes (99 : bilan complet)
+const DEBUT = .8, PAS = .6, FIN = 4;
 const B = Banc({
   reglages: [
     { id: "racc", nom: "Raccordement", val: "hta", choix: [["hta", "HTA, un transformateur"], ["htb", "HTB, deux transformateurs"]] },
@@ -33,61 +36,67 @@ const B = Banc({
     { id: "cy", nom: "Cycles par jour", min: .2, max: 2, pas: .1, val: 1, dec: 1 },
     { id: "aux", nom: "Auxiliaires par conteneur", min: 1, max: 15, pas: .5, val: 5, dec: 1, unite: "kW" },
     { id: "prix", nom: "Prix d’achat", min: 0, max: 120, pas: 5, val: 40, unite: "€/MWh" }
-  ], maj
+  ], maj,
+  anime(p, dt) { const T = DEBUT + PAS * pas.length; tps = tps > 98 ? T + 1 : tps + dt; if (tps > T + FIN) tps = 0; casc.maj(); }
 });
 // Figure dessinée à la largeur de l'écran : le texte garde la même taille sur téléphone
 function dessin(titre, faire) {
   const f = document.createElement("figure"); f.className = "vue"; f.innerHTML = `<h3>${titre}</h3><svg class="gr" role="img" aria-label="${titre}"></svg>`;
   const s = f.lastChild; let L = 0;
-  const V = { el: f, maj() { if (!L) return; const [h, t] = faire(L); s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
+  const V = { el: f, maj() { if (!L) return; const [h, t, nom] = faire(L); f.firstChild.textContent = nom; s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
   new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; V.maj(); } }).observe(f);
   return V;
 }
 const dit = B.ajouter(B.dit());
-let lignes = [];
+// L'énergie descend les étages à la charge, les remonte à la décharge : chaque passage allonge la barre de pertes
 const casc = dessin("Pour 100 MWh achetés", L => {
-  const lab = Math.min(150, L * .36), md = 48, x0 = Math.max(0, Math.min(70, 10 * Math.floor((lignes[lignes.length - 1].a - 4) / 10))), X = v => lab + (Math.max(v, x0) - x0) / (100 - x0) * (L - lab - md), h = 34, haut = 8;
-  let t = "";
-  for (let v = x0; v <= 100; v += x0 < 60 ? 20 : 10) t += `<path class="grille" d="M${X(v)} ${haut}V${haut + lignes.length * h}"/><text x="${X(v)}" y="${haut + lignes.length * h + 18}" text-anchor="middle">${v}</text>`;
-  lignes.forEach((r, i) => {
-    const y = haut + i * h + 6, a = X(r.de), b = X(r.a), l = Math.max(1.5, b - a);
-    t += `<text x="0" y="${y + 16}" style="fill:var(--encre)">${r.nom}</text><rect class="f-${r.c}" x="${a}" y="${y}" width="${l}" height="${h - 12}" rx="2"/>`;
-    if (r.total && x0) t += `<path class="c-fond" style="stroke:var(--fond)" stroke-width="3" d="M${lab + 10} ${y - 3}l6 ${(h - 6) / 2}l-6 0l6 ${(h - 6) / 2}"/>`;
-    else if (i < lignes.length - 1) t += `<path class="c-doux" stroke-width="1" stroke-dasharray="2 3" d="M${a} ${y + h - 12}V${y + h}"/>`;
-    t += `<text class="etq" x="${b + 6}" y="${y + 16}">${r.total ? nombre(r.a, 1) : "− " + nombre(r.a - r.de, 1)}</text>`;
-  });
-  return [haut + lignes.length * h + 38, t + `<text x="${L}" y="${haut + lignes.length * h + 34}" text-anchor="end">MWh${x0 ? ` (échelle à partir de ${x0})` : ""}</text>`];
+  const e = (tps - DEBUT) / PAS, ici = e >= 0 && e < pas.length ? Math.floor(e) : -1, pris = lignes.map(() => 0); pas.forEach(([i, k], j) => { pris[i] += lignes[i].parts[k] * Math.max(0, Math.min(1, (e - j) * 1.4)); });
+  const fini = lignes.map(r => r.parts[0] + r.parts[1] + r.parts[2]), bas = 100 - fini.reduce((a, b) => a + b, 0), reste = 100 - pris.reduce((a, b) => a + b, 0), n = lignes.length + 2;
+  const lab = Math.min(136, L * .36), md = 50, x0 = Math.max(0, Math.min(70, 10 * Math.floor((bas - 4) / 10))), X = v => lab + (Math.max(v, x0) - x0) / (100 - x0) * (L - lab - md), h = 34, haut = 8, y = i => haut + i * h + 6;
+  let t = ici < 0 ? "" : `<rect class="f-pale" x="-4" y="${y(pas[ici][0] + 1) - 6}" width="${L + 8}" height="${h}" rx="4"/>`;
+  for (let v = x0; v <= 100; v += x0 < 60 ? 20 : 10) t += `<path class="grille" d="M${X(v)} ${haut}V${haut + n * h}"/><text x="${X(v)}" y="${haut + n * h + 18}" text-anchor="middle">${v}</text>`;
+  const nom = (i, m) => `<text x="0" y="${y(i) + 16}" style="fill:var(--encre)">${m}</text>`, barre = (i, a, b, c) => `<rect class="f-${c}" x="${X(a)}" y="${y(i)}" width="${Math.max(1.5, X(b) - X(a))}" height="${h - 12}" rx="2"/>`, val = (i, v, m) => `<text class="etq" x="${X(v) + 6}" y="${y(i) + 16}">${m}</text>`;
+  const total = (i, m, v, c) => nom(i, m) + barre(i, 0, v, c) + (x0 ? `<path class="c-fond" style="stroke:var(--fond)" stroke-width="3" d="M${lab + 10} ${y(i) - 3}l6 ${(h - 6) / 2}l-6 0l6 ${(h - 6) / 2}"/>` : "") + val(i, v, nombre(v, 1));
+  t += total(0, "Acheté", 100, "doux"); let v = 100;
+  lignes.forEach((r, i) => { t += nom(i + 1, r.nom) + (pris[i] > .001 ? barre(i + 1, v - pris[i], v, "chute") : "") + (pris[i] > .001 ? val(i + 1, v, "− " + nombre(pris[i], 1)) : "") + `<path class="c-doux" stroke-width="1" stroke-dasharray="2 3" d="M${X(v)} ${y(i + 1) - 12}V${y(i + 1)}"/>`; v -= pris[i]; });
+  t += `<path class="c-doux" stroke-width="1" stroke-dasharray="2 3" d="M${X(v)} ${y(n - 1) - 12}V${y(n - 1)}"/>` + total(n - 1, ici < 0 && e > 0 ? "Rendu" : "Reste", reste, "bandeau");
+  if (ici >= 0 && pas[ici][1] < 2) { const s = pas[ici][1] ? -1 : 1, yy = y(pas[ici][0] + 1) + 11 + s * (((e % 1) - .5) * 12); t += `<path class="f-${s > 0 ? "tension" : "puissance"}" d="M${lab - 16} ${yy - 5 * s}h12l-6 ${10 * s}z"/>`; }
+  return [haut + n * h + 38, t + `<text x="${L}" y="${haut + n * h + 34}" text-anchor="end">MWh${x0 ? ` (échelle à partir de ${x0})` : ""}</text>`, ici < 0 ? "Pour 100 MWh achetés" : ["À la charge", "À la décharge", "Jour et nuit"][pas[ici][1]] + " : " + lignes[pas[ici][0]].nom.replace(/^[TB]/, c => c === "T" ? "t" : "b").replace("Câbles", "câbles").replace("Aux", "aux")];
 });
 const gr = graphe({ titre: "Rendement selon la puissance appelée", h: 300, ny: "%", nx: "puissance appelée (% de P<tspan font-size='11' dy='3'>n</tspan>)", unite: "%", curseur: null, fixe: true });
 B.cote2(casc, gr);
 const mes = B.ajouter(B.mesures([["dc", "Côté continu"], ["pcs", "Bornes alternatives du PCS"], ["pdl", "Point de livraison, sans auxiliaires"], ["tot", "Point de livraison, tout compris"], ["pt", "Un point gagné, par conteneur et par an"]]));
 
 function chaine(p, l) {
-  const L = l / 100, et = [
-    ["Transfo HTB", p.racc === "htb" ? (.0004 + .0045 * L * L) / L : 0], ["Câbles HTA", .003 * L], ["Transfo HTA", (.00065 + .0075 * L * L) / L],
-    ["PCS", (.0015 + .005 * L + .0085 * L * L) / L], ["Câbles continus", .003 * L], ["Batterie", .05 * L / p.d]];
-  const perte = et.map(() => 0); let e = E0;
-  for (let i = 5; i >= 0; i--) { const n = e / (1 - et[i][1]); perte[i] += n - e; e = n; } const achete = e; e = E0;   // charge, remontée jusqu'au réseau
-  for (let i = 5; i >= 0; i--) { const n = e * (1 - et[i][1]); perte[i] += e - n; e = n; }                               // décharge
-  const aux = p.aux * 24 / p.cy / 1000, tot = achete + aux, k = (a, b) => et.slice(a, b).reduce((q, x) => q * (1 - x[1]) ** 2, 1);
-  return { et, perte, aux, tot, rendu: e, dc: k(5, 6), pcs: k(3, 6), pdl: e / achete, net: e / tot };
+  const L = l / 100, htb = p.racc === "htb", et = [   // nom, pertes d'un passage, pertes à vide permanentes en part de la puissance nominale
+    ["Transfo HTB", htb ? .0045 * L : 0, htb ? .0004 : 0], ["Câbles HTA", .003 * L, 0], ["Transfo HTA", .0075 * L, .00065],
+    ["PCS", (.0015 + .005 * L + .0085 * L * L) / L, 0], ["Câbles continus", .003 * L, 0], ["Batterie", .05 * L / p.d, 0]];
+  const aller = [], retour = []; let e = E0;
+  for (let i = 5; i >= 0; i--) { const n = e / (1 - et[i][1]); aller[i] = n - e; e = n; } const achete = e; e = E0;   // charge, remontée jusqu'au réseau
+  for (let i = 5; i >= 0; i--) { const n = e * (1 - et[i][1]); retour[i] = e - n; e = n; }                               // décharge
+  // Un aller-retour dure 2 d / λ : à faible puissance, la batterie ne peut plus faire tous les cycles demandés
+  const cy = Math.min(p.cy, 12 * L / p.d), vide = et.map(q => q[2] * E0 / p.d * 24 / cy), fixe = vide.reduce((a, b) => a + b, 0), aux = p.aux * 24 / cy / 1000, tot = achete + fixe + aux, k = (a, b) => et.slice(a, b).reduce((q, y) => q * (1 - y[1]) ** 2, 1);
+  return { et, aller, retour, vide, aux, tot, cy, rendu: e, dc: k(5, 6), pcs: k(3, 6), pdl: e / (achete + fixe), net: e / tot };
 }
 function maj(p) {
-  const c = chaine(p, p.l), k = 100 / c.tot; let v = 100;
-  lignes = [{ nom: "Acheté", de: 0, a: 100, c: "doux", total: 1 }];
-  c.et.forEach(([nom], i) => { if (c.perte[i]) { lignes.push({ nom, de: v - c.perte[i] * k, a: v, c: "chute" }); v -= c.perte[i] * k; } });
-  lignes.push({ nom: "Auxiliaires", de: v - c.aux * k, a: v, c: "chute" }, { nom: "Rendu", de: 0, a: c.rendu * k, c: "bandeau", total: 1 });
+  const c = chaine(p, p.l), k = 100 / c.tot;
+  // Chaque étage prélève à l'aller, au retour, puis en continu : trois parts, pour l'animation
+  lignes = c.et.map(([nom], i) => ({ nom, parts: [c.aller[i] * k, c.retour[i] * k, c.vide[i] * k] })).filter(r => r.parts[0]); lignes.push({ nom: "Auxiliaires", parts: [0, 0, c.aux * k] });
+  const n = lignes.length - 1; pas = [...lignes.slice(0, n).map((_, i) => [i, 0]), ...lignes.slice(0, n).map((_, i) => [n - 1 - i, 1]), ...lignes.map((r, i) => [i, 2]).filter(([i]) => lignes[i].parts[2])];
   casc.maj();
   const X = Array.from({ length: 46 }, (_, i) => 10 + 2 * i), Y = X.map(x => chaine(p, x)), cb = (f, c, nom, tirets) => ({ x: X, y: Y.map(y => 100 * y[f]), c, nom, tirets });
   gr.maj({ x: [0, 100], y: [Math.min(60, 10 * Math.floor(Math.min(...Y.map(y => 10 * y.net)))), 100], courbes: [cb("dc", "tension", "côté continu"), cb("pcs", "encre", "bornes du PCS", "3 5"), cb("net", "puissance", "point de livraison")], points: [{ x: p.l, y: 100 * c.net, c: "puissance", nom: nombre(100 * c.net, 1) + " %" }] });
-  const gain = 365 * p.cy * c.rendu * p.prix * (1 / c.net - 1 / (c.net + .01));
+  const gain = 365 * c.cy * c.rendu * p.prix * (1 / c.net - 1 / (c.net + .01));
   mes.maj({ dc: nombre(100 * c.dc, 1) + " %", pcs: nombre(100 * c.pcs, 1) + " %", pdl: nombre(100 * c.pdl, 1) + " %", tot: nombre(100 * c.net, 1) + " %", pt: nombre(gain, 0) + " €" });
-  const partAux = c.aux / (c.tot - c.rendu);
-  dit.maj(partAux > .4 ? `La batterie tourne peu : les auxiliaires font ${nombre(100 * partAux, 0)} % des pertes. Ils consomment même quand rien ne passe.`
+  const partAux = c.aux / (c.tot - c.rendu), limite = c.cy < p.cy - 1e-9;
+  dit.maj(limite ? `À ${nombre(p.l, 0)} % de la puissance, un aller-retour dure ${nombre(2 * p.d / p.l * 100, 0)} h : la batterie ne fait que ${nombre(c.cy, 1)} cycle par jour au lieu de ${nombre(p.cy, 1)}. Les pertes fixes se répartissent sur moins d’énergie.`
+    : partAux > .4 ? `La batterie tourne peu : les auxiliaires font ${nombre(100 * partAux, 0)} % des pertes. Ils consomment même quand rien ne passe.`
     : p.l <= 25 ? `À faible puissance, les pertes fixes des onduleurs et des transformateurs pèsent lourd : ${nombre(100 * c.net, 1)} % au point de livraison.`
-    : `La même centrale affiche ${nombre(100 * c.dc, 1)} % côté continu et ${nombre(100 * c.net, 1)} % au point de livraison. Un rendement sans point de mesure ne veut rien dire.`, partAux > .4 || p.l <= 25);
+    : `La même centrale affiche ${nombre(100 * c.dc, 1)} % côté continu et ${nombre(100 * c.net, 1)} % au point de livraison. Un rendement sans point de mesure ne veut rien dire.`, limite || partAux > .4 || p.l <= 25);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); casc.el.append(d); }
 </script>
 </body>
 </html>

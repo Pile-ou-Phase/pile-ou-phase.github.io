@@ -78,8 +78,9 @@ const uni = dessin("Schéma unifilaire", L => {
     for (const u of xs) t += `<rect class="f-bandeau" x="${u - 17}" y="254" width="34" height="24" rx="2"/><path d="M${u - 11} 266h7M${u + 4} 266h7M${u + 7.5} 262.500v7" style="stroke:var(--texte-bandeau);stroke-width:1.800"/>`;
   }
   const xd = x0 + pas * (n - .5); if (L - xd > 190) t += mot(xd + 24, 158, "20 kV / 690 V") + mot(xd + 24, 211, "PCS réversible") + mot(xd + 48, 271, "batteries");
-  t += mot(L / 2, 300, `${R.nT} transformateur${R.nT > 1 ? "s" : ""} de ${nombre(R.Sn, 0)} kVA, ${R.N} conteneur${R.N > 1 ? "s" : ""} de ${nombre(R.Ec, R.Ec === 6.25 ? 2 : 1)} MWh`, "middle", "etq");
-  return [308, t];
+  const l1 = `${R.nT} transformateur${R.nT > 1 ? "s" : ""} de ${nombre(R.Sn, 0)} kVA`, l2 = `${R.N} conteneur${R.N > 1 ? "s" : ""} de ${nombre(R.Ec, R.Ec === 6.25 ? 2 : 1)} MWh`, etroit = L < 430;
+  t += etroit ? mot(L / 2, 300, l1, "middle", "etq") + mot(L / 2, 320, l2, "middle", "etq") : mot(L / 2, 300, `${l1}, ${l2}`, "middle", "etq");
+  return [etroit ? 328 : 308, t];
 });
 B.ajouter(uni);
 const cadre = document.createElement("div"); cadre.style.gridColumn = "1/-1"; cadre.innerHTML = `<table class="stack" style="margin:0"><thead><tr><th>Poste</th><th>Résultat</th><th>Ce qui le fixe</th></tr></thead><tbody></tbody></table>`;

@@ -12,7 +12,7 @@
 <body>
 <main>
 <h1>De la cellule au réseau</h1>
-<p class="chapeau">Touche un élément du schéma : ce qu’il fait, ses ordres de grandeur, et ce qu’il faut demander à son fournisseur.</p>
+<p class="chapeau">L’énergie circule de la cellule au réseau, ou l’inverse. Touche un élément du schéma : ce qu’il fait, ses ordres de grandeur, et ce qu’il faut demander à son fournisseur.</p>
 <div id="banc"></div>
 <section class="modele">
 <h2>Le modèle utilisé</h2>
@@ -37,7 +37,18 @@ const INFOS = {
   ems: ["EMS et SCADA", "", "L’EMS décide quand charger ou décharger, selon les prix, les réserves vendues et l’usure. Le SCADA affiche, enregistre, alerte et télécommande.", ["tout le site", "programme de marche", "de la minute au jour", "Exploitant, optimiseur ou Balance of Plant"], ["Quels protocoles et quelles données sont ouverts ?", "Qui est responsable si une consigne use la batterie hors garantie ?"]]
 };
 const ORDRE = ["cellule", "pack", "rack", "conteneur", "pcs", "transfo", "poste", "reseau"];
-const B = Banc({ reglages: [{ id: "e", nom: "Élément", val: "cellule", choix: Object.entries(INFOS).map(([k, v]) => [k, v[0]]) }], maj });
+const B = Banc({ reglages: [{ id: "sens", nom: "Sens de l’énergie", val: "dech", choix: [["dech", "Décharge"], ["ch", "Charge"]] }, { id: "e", nom: "Élément", val: "cellule", choix: Object.entries(INFOS).map(([k, v]) => [k, v[0]]) }], maj, anime(p, dt) { av += 46 * dt; couler(); } });
+// Pointes qui avancent le long d'un trajet : leur sens est celui de l'énergie, leur taille suit la puissance (0 à 1)
+let av = 0;
+function flux(pts, sens, part, c) {
+  if (part < .004) return ""; const t = 2.5 + 5.5 * Math.sqrt(Math.min(1, part)), l = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), T = l.reduce((a, b) => a + b, 0); let s = "";
+  for (let d = av % 24; d < T; d += 24) {
+    let r = sens > 0 ? d : T - d, i = 0; while (i < l.length - 1 && r > l[i]) r -= l[i++];
+    const [a, b] = [pts[i], pts[i + 1]], u = (b[0] - a[0]) / l[i], v = (b[1] - a[1]) / l[i], x = a[0] + u * r, y = a[1] + v * r, p = u * t * sens, q = v * t * sens;
+    s += `<path opacity="${Math.min(1, d / 12, (T - d) / 12).toFixed(2)}" d="M${(x + p).toFixed(1)} ${(y + q).toFixed(1)}L${(x - p * .8 - q).toFixed(1)} ${(y - q * .8 + p).toFixed(1)}L${(x - p * .8 + q).toFixed(1)} ${(y - q * .8 - p).toFixed(1)}Z"/>`;
+  }
+  return `<g class="f-${c}">${s}</g>`;
+}
 // Icônes, centrées en (0, 0), dans un carré de 60
 const ICONES = {
   cellule: `<path d="M-13 -18h26v44h-26zM-7 -18v-5h5v5M2 -18v-5h5v5"/>`,
@@ -50,13 +61,13 @@ const ICONES = {
   reseau: `<path d="M0 -28L-15 28M0 -28L15 28M-20 -10h40M-16 4h32M-9 10L12 26M9 10L-12 26"/>`
 };
 let choisi = "cellule", L = 0;
-const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1"; f.innerHTML = `<svg class="gr" role="group" aria-label="Chaîne complète, de la cellule au réseau"></svg>`;
-const s = f.firstChild; B.ajouter(f);
+const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1"; f.innerHTML = `<h3></h3><svg class="gr" role="group" aria-label="Chaîne complète, de la cellule au réseau"></svg>`;
+const s = f.lastChild; B.ajouter(f);
 const fiche = document.createElement("div"); fiche.style.gridColumn = "1/-1"; B.ajouter(fiche);
 const mes = B.ajouter(B.mesures([["v", "Tension"], ["e", "Énergie ou puissance"], ["i", "Courant"], ["q", "Lot habituel"]]));
 function tracer() {
   if (!L) return;
-  const n = L > 620 ? 8 : 4, w = L / n, H = 176, pas = n === 8 ? 0 : 176, bloc = (k, x, y, l, h, t) => `<g data-e="${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="4" style="fill:${k === choisi ? "var(--resultat)" : "var(--fond)"};stroke:${k === choisi ? "var(--bandeau)" : "transparent"};stroke-width:2.5"/>${t}</g>`;
+  const n = L > 620 ? 8 : 4, w = L / n, H = 206, pas = n === 8 ? 0 : 206, bloc = (k, x, y, l, h, t) => `<g data-e="${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="4" style="fill:${k === choisi ? "var(--resultat)" : "var(--fond)"};stroke:${k === choisi ? "var(--bandeau)" : "transparent"};stroke-width:2.5"/>${t}</g>`;
   let t = "";
   ORDRE.forEach((k, i) => {
     const c = i % n, r = Math.floor(i / n), x = c * w, y = 34 + r * pas, m = x + w / 2, [nom, val] = INFOS[k];
@@ -64,18 +75,27 @@ function tracer() {
     if (c < n - 1) t += `<path class="c-${i < 4 ? "tension" : "courant"}" stroke-width="2" d="M${x + w - 7} ${y + 38}h14"/>`;
   });
   const bande = (k, a, b, y, c) => { const x = a * w + 4, l = (b - a) * w - 8; return bloc(k, x, y, l, 26, `<path class="c-${c}" stroke-width="2" d="M${x + 2} ${y + 13}h${l / 2 - (k === "ems" ? 70 : 34)}M${x + l - 2} ${y + 13}h${-(l / 2 - (k === "ems" ? 70 : 34))}M${x + 2} ${y + 7}v12M${x + l - 2} ${y + 7}v12"/><text x="${x + l / 2}" y="${y + 18}" text-anchor="middle" style="fill:var(--encre);font-weight:600">${INFOS[k][0]}</text>`); };
-  t += bande("ems", 0, n, 2, "doux") + bande("bms", 0, 4, 150, "tension") + (n === 8 ? bande("ppc", 4, 7, 150, "courant") : bande("ppc", 0, 3, 150 + pas, "courant"));
-  s.setAttribute("viewBox", `0 0 ${L} ${H + pas + 4}`); s.style.height = H + pas + 4 + "px"; s.innerHTML = t;
+  t += bande("ems", 0, n, 2, "doux") + bande("bms", 0, 4, 180, "tension") + (n === 8 ? bande("ppc", 4, 7, 180, "courant") : bande("ppc", 0, 3, 180 + pas, "courant")) + `<g class="flot"></g>`;
+  s.setAttribute("viewBox", `0 0 ${L} ${H + pas + 4}`); s.style.height = H + pas + 4 + "px"; s.innerHTML = t; couler();
+}
+// Sous les éléments, l'énergie en mouvement : courant continu jusqu'au PCS, trois phases ensuite, tension élevée après le transformateur
+function couler() {
+  const g = s.querySelector(".flot"); if (!g) return;
+  const n = L > 620 ? 8 : 4, w = L / n, y1 = 163, y2 = n === 8 ? y1 : y1 + 206, k = B.p.sens === "ch" ? -1 : 1, xp = (n === 8 ? 4.5 : .5) * w;
+  const onde = (a, b, A) => ["tension", "courant", "puissance"].map((c, i) => { let d = ""; for (let x = a; x <= b; x += 3) d += (d ? "L" : "M") + x.toFixed(1) + " " + (y2 + A * Math.sin((x - k * av) / 9 + i * 2 * Math.PI / 3)).toFixed(1); return `<path class="c-${c}" stroke-width="1.8" d="${d}"/>`; }).join("");
+  g.innerHTML = `<path class="c-trait" stroke-width="2" d="M6 ${y1}H${n === 8 ? xp - 10 : L - 6}"/>` + flux([[6, y1], [n === 8 ? xp - 10 : L - 6, y1]], k, .35, "tension") + `<path class="c-encre" stroke-width="2" d="M${xp - 6} ${y2 - 11}v22M${xp + w} ${y2 - 11}v22"/>` + onde(xp, xp + w - 5, 4.5) + onde(xp + w + 5, L - 6, 10);
 }
 s.addEventListener("click", e => { const g = e.target.closest("[data-e]"); if (g) B.regler("e", g.dataset.e); });
 new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; tracer(); } }).observe(f);
 function maj(p) {
-  choisi = p.e; tracer(); const [nom, , role, m, q] = INFOS[p.e], com = ["bms", "ppc", "ems"].includes(p.e);
+  choisi = p.e; f.firstChild.textContent = p.sens === "ch" ? "Charge : du triphasé jusqu’au PCS, du continu ensuite" : "Décharge : du continu jusqu’au PCS, du triphasé ensuite"; tracer(); const [nom, , role, m, q] = INFOS[p.e], com = ["bms", "ppc", "ems"].includes(p.e);
   fiche.innerHTML = `<h3 style="margin:0 0 2px">${nom}</h3><p style="margin:4px 0 8px">${role}</p><p style="margin:8px 0 2px"><b>À demander</b></p><ul style="margin:2px 0">${q.map(x => `<li>${x}</li>`).join("")}</ul>`;
   mes.nom("v", com ? "Ce qu’il surveille" : "Tension"); mes.nom("e", com ? "Ce qu’il règle" : "Énergie ou puissance"); mes.nom("i", com ? "Temps de réaction" : "Courant");
   mes.maj({ v: m[0], e: m[1], i: m[2], q: m[3] });
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); f.append(d); }
 </script>
 </body>
 </html>

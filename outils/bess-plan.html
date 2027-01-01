@@ -12,7 +12,7 @@
 <body>
 <main>
 <h1>Le plan de masse</h1>
-<p class="chapeau">Place les conteneurs et regarde la surface du site. Ce ne sont pas les équipements qui prennent la place, mais les distances entre eux.</p>
+<p class="chapeau">Place les conteneurs et regarde la surface du site. Ce ne sont pas les équipements qui prennent la place, mais les distances entre eux. Touche un conteneur pour y simuler un feu.</p>
 <div id="banc"></div>
 <section class="modele">
 <h2>Le modèle utilisé</h2>
@@ -28,14 +28,14 @@ const B = Banc({
     { id: "k", nom: "Conteneurs par îlot, au plus", min: 1, max: 6, pas: 1, val: 1 },
     { id: "g", nom: "Distance entre îlots", min: 3, max: 12, pas: 1, val: 7, unite: "m" },
     { id: "dl", nom: "Distance à la limite du site", min: 3, max: 15, pas: 1, val: 7, unite: "m" }
-  ], maj
+  ], maj, depart() { feu = -1; }
 });
 function plan(n, k, g, dl) {
   k = Math.min(k, n); const co = k > 3 ? 2 : 1, ra = Math.ceil(k / co), wI = co * LC + (co - 1) * E, hI = ra * lc + (ra - 1) * E, nI = Math.ceil(n / k), nS = Math.ceil(n / 2);
   let mieux = null;
   for (let M = 1; M <= nI; M++) {
     const W = M * wI + (M - 1) * g, R = Math.ceil(nI / M), H = R * hI + (R - 1) * g, parRang = Math.max(1, Math.floor((W + 3) / (LC + 3))), rS = Math.ceil(nS / parRang), HS = rS * lc + (rS - 1) * 3;
-    const LT = dl + W + dl + 12 + 2, HT = Math.max(dl + H + g + HS + 2 + VOIE + 1, 9 + 6 + 3 + 6 + VOIE), aire = LT * HT, forme = Math.abs(Math.log(LT / HT / 1.6));
+    const LT = dl + W + dl + 12 + 2, HT = Math.max(dl + H + Math.max(dl, g + HS + 2 + VOIE + 1), 9 + 6 + 3 + 6 + VOIE), aire = LT * HT, forme = Math.abs(Math.log(LT / HT / 1.6));
     if (!mieux || aire * (1 + .25 * forme) < mieux.note) mieux = { note: aire * (1 + .25 * forme), M, W, R, H, parRang, rS, LT, HT, aire };
   }
   const { M, W, H, parRang } = mieux, cont = [], skids = [], x0 = dl, y0 = dl;
@@ -47,21 +47,32 @@ function plan(n, k, g, dl) {
 function dessin(titre, faire) {
   const f = document.createElement("figure"); f.className = "vue"; f.innerHTML = `<h3>${titre}</h3><svg class="gr" role="img" aria-label="${titre}"></svg>`;
   const s = f.lastChild; let L = 0;
-  const V = { el: f, svg: s, maj() { if (!L) return; const [h, t] = faire(L); s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
+  const V = { el: f, svg: s, maj() { if (!L || !vu) return; const [h, t] = faire(L); s.setAttribute("viewBox", `0 0 ${L} ${h}`); s.style.height = h + "px"; s.innerHTML = t; } };
   new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; V.maj(); } }).observe(f);
   return V;
 }
-const dit = B.ajouter(B.dit());
-let P = null, p0 = null;
+const dit = B.ajouter(B.dit()), p1 = B.p;
+let P = null, p0 = null, vu = null, dep = null, part = 1, image = 0, feu = -1;   // plan voulu, réglages, plan affiché, plan de départ, avance du déplacement, conteneur en feu
+// Les éléments glissent vers leur nouvelle place quand un réglage change
+const mele = (a, b, f) => a + (b - a) * f, calme = matchMedia("(prefers-reduced-motion:reduce)").matches;
+function etape(ms, t0) {
+  part = Math.min(1, (ms - t0) / 420); const f = part * part * (3 - 2 * part), pl = (A, C) => C.map((c, i) => A[i] ? [mele(A[i][0], c[0], f), mele(A[i][1], c[1], f), 1] : [c[0], c[1], f]);
+  vu = { ...P, LT: mele(dep.LT, P.LT, f), HT: mele(dep.HT, P.HT, f), H: mele(dep.H, P.H, f), cont: pl(dep.cont, P.cont), skids: pl(dep.skids, P.skids) }; vue.maj(); image = part < 1 ? requestAnimationFrame(t => etape(t, t0)) : 0;
+}
+function bouger() { cancelAnimationFrame(image); image = 0; dep = vu; if (calme || !dep) { vu = P; vue.maj(); } else { const t0 = performance.now(); etape(t0, t0); } }
 const vue = dessin("Vue de dessus", L => {
-  const k = Math.min((L - 4) / P.LT, 460 / P.HT), X = x => 2 + (L - 4 - P.LT * k) / 2 + x * k, Y = y => 2 + y * k, bas = P.HT - 1 - VOIE;
+  const P = vu, k = Math.min((L - 4) / P.LT, 460 / P.HT), X = x => 2 + (L - 4 - P.LT * k) / 2 + x * k, Y = y => 2 + y * k, bas = P.HT - 1 - VOIE;
   const rect = (x, y, w, h, c, plus = "") => `<rect x="${X(x).toFixed(1)}" y="${Y(y).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" ${c ? `class="${c}"` : ""} ${plus}/>`;
   let t = rect(0, 0, P.LT, P.HT, "f-pale") + rect(0, bas, P.LT, VOIE, "f-trait") + rect(0, 0, P.LT, P.HT, "c-encre", 'fill="none" stroke-width="1.6" stroke-dasharray="7 5"');
-  for (const [x, y] of P.skids) t += rect(x, y, LC, lc, "f-chute", 'rx="1.5"');
-  for (const [x, y] of P.cont) t += rect(x, y, LC, lc, "f-bandeau", 'rx="1.5"');
+  for (const [x, y, o = 1] of P.skids) t += rect(x, y, LC, lc, "f-chute", `rx="1.5" opacity="${o}"`);
+  const kk = Math.min(p0.k, P.cont.length), ilot = feu < 0 ? -1 : Math.floor(feu / kk);
+  if (feu >= 0) { const v = P.cont.filter((_, i) => Math.floor(i / kk) === ilot), a = Math.min(...v.map(c => c[0])), b = Math.min(...v.map(c => c[1])), c = Math.max(...v.map(c => c[0])) + LC, d = Math.max(...v.map(c => c[1])) + lc, g = p0.g; t += rect(a - g, b - g, c - a + 2 * g, d - b + 2 * g, "c-courant", `fill="none" stroke-width="1.6" stroke-dasharray="3 5" rx="${(g * k).toFixed(1)}"`); }
+  P.cont.forEach(([x, y, o = 1], i) => { t += rect(x, y, LC, lc, Math.floor(i / kk) === ilot ? "f-courant" : "f-bandeau", `rx="1.5" opacity="${Math.floor(i / kk) === ilot && i !== feu ? .55 : o}" data-c="${i}" style="cursor:pointer"`); });
+  if (feu >= 0) { const [x, y] = P.cont[feu], u = X(x + LC / 2), v = Y(y + lc / 2), z = Math.max(.5, Math.min(1.1, k * .09)); t += `<path transform="translate(${u.toFixed(1)} ${v.toFixed(1)}) scale(${z.toFixed(2)})" style="fill:white;pointer-events:none" d="M0 -13c1 5 8 8 8 15a8 8 0 0 1 -16 0c0 -4 3 -5 3 -9c2 1 3 3 3 5c2 -2 3 -6 2 -11z"/>`; }
   const xe = P.LT - 13; t += rect(xe, 2, 12, 9, "f-tension", 'rx="4" opacity=".8"') + rect(xe + 3, bas - 5, 7, 3, "f-encre", 'rx="1.5"');
-  const cote = (x1, y1, x2, y2, nom, dx, dy, a = "middle") => { const u = X(x1), v = Y(y1), w = X(x2), z = Y(y2), mx = (u + w) / 2, my = (v + z) / 2; return fleche(mx, my, u, v, "encre", "", 1.2) + fleche(mx, my, w, z, "encre", "", 1.2) + `<text class="etq" x="${mx + dx}" y="${my + dy}" text-anchor="${a}">${nom}</text>`; };
-  const [x1, y1] = P.cont[0]; t += cote(0, y1 + lc / 2, x1, y1 + lc / 2, p0.dl + " m", 0, -6);
+  const cote = (x1, y1, x2, y2, nom, dx, dy, a = "middle") => { const u = X(x1), v = Y(y1), w = X(x2), z = Y(y2), mx = (u + w) / 2, my = (v + z) / 2; return fleche(mx, my, u, v, "encre", "", 1.2) + fleche(mx, my, w, z, "encre", "", 1.2) + `<text class="etq" x="${mx + dx}" y="${my + dy < 12 ? my + 19 : my + dy}" text-anchor="${a}">${nom}</text>`; };
+  const [x1, y1] = P.cont[0]; if (part < 1) return [P.HT * k + 4, t];   // les cotes reviennent quand tout est en place
+  t += cote(0, y1 + lc / 2, x1, y1 + lc / 2, p0.dl + " m", 0, -6);
   if (P.M > 1 && P.nI > 1) t += cote(x1 + P.wI, y1 + P.hI / 2, x1 + P.wI + p0.g, y1 + P.hI / 2, p0.g + " m", 0, -6);
   t += cote(x1 + 1.5, y1 + P.H, x1 + 1.5, y1 + P.H + p0.g, p0.g + " m", 8, 5, "start") + `<text x="${X(1.5)}" y="${Y(bas + VOIE / 2) + 5}" style="fill:var(--encre)">voie de 6 m</text>`;
   return [P.HT * k + 4, t];
@@ -69,18 +80,22 @@ const vue = dessin("Vue de dessus", L => {
 const leg = document.createElement("div"); leg.className = "legende-gr";
 leg.innerHTML = [["bandeau", "conteneur de batteries"], ["chute", "PCS et transformateur"], ["encre", "poste de livraison"], ["tension", "bâche incendie"]].map(([c, n]) => `<span><svg viewBox="0 0 24 10" style="width:24px;height:10px;margin:0"><rect class="f-${c}" x="1" width="22" height="10" rx="1.5"/></svg><bdi>${n}</bdi></span>`).join("");
 vue.el.insertBefore(leg, vue.svg);
+vue.svg.addEventListener("click", e => { const c = e.target.closest("[data-c]"); if (c) { feu = +c.dataset.c === feu ? -1 : +c.dataset.c; B.demander(); } });
+const bf = B.bouton("Simuler un feu", () => { feu = feu < 0 ? Math.floor(p1.n / 2) : -1; B.demander(); });
 const gb = graphe({ titre: "Surface selon la taille des îlots", h: 250, ny: "m²", nx: "conteneurs par îlot", fixe: true, dec: 0, gx: [1, 2, 3, 4, 5, 6].map(v => [v, v]) });
 B.cote2(vue, gb);
 const mes = B.ajouter(B.mesures([["a", "Surface du site"], ["m", "Par MWh installé"], ["o", "Part occupée par les équipements"], ["c", "Câble basse tension moyen"]]));
 function maj(p) {
-  p0 = p; P = plan(p.n, p.k, p.g, p.dl); vue.maj();
+  if (feu >= p.n) feu = p.n - 1; bf.textContent = feu < 0 ? "Simuler un feu" : "Éteindre le feu";
+  const cle = [p.n, p.k, p.g, p.dl].join(); p0 = { ...p }; if (cle !== maj.cle) { maj.cle = cle; P = plan(p.n, p.k, p.g, p.dl); bouger(); } else vue.maj();
   const t = [1, 2, 3, 4, 5, 6].map(k => plan(p.n, k, p.g, p.dl).aire), occ = (p.n + Math.ceil(p.n / 2)) * LC * lc / P.aire;
   gb.maj({ x: [.4, 6.6], y: [0, 1.15 * Math.max(...t)], barres: t.map((y, i) => ({ x: i + 1, y, c: i + 1 === p.k ? "bandeau" : "doux", l: 26 })) });
   mes.maj({ a: nombre(P.aire, 0) + " m²", m: nombre(P.aire / p.n / 5.016, 0) + " m²", o: nombre(100 * occ, 0) + " %", c: nombre(P.cable, 0) + " m" });
-  const gain = 1 - t[5] / t[0];
-  dit.maj(p.n > 5 && p.k === 1 ? `Un conteneur par îlot prend ${nombre(P.aire, 0)} m². Des îlots de six en prendraient ${nombre(100 * gain, 0)} % de moins, à condition de prouver qu’un feu ne se propage pas dans l’îlot.`
+  const gain = 1 - t[5] / t[0], kk = Math.min(p.k, p.n), exp = feu < 0 ? 0 : Math.min(kk, p.n - Math.floor(feu / kk) * kk);
+  dit.maj(feu >= 0 ? `On suppose que le feu gagne tout l’îlot : ${exp > 1 ? exp + " conteneurs, soit " : "un conteneur, soit "}${nombre(exp * 5.016, 0)} MWh perdus. ${Math.ceil(p.n / kk) > 1 ? `Les autres îlots sont à ${p.g} m au moins, hors du pointillé.` : "Il n’y a qu’un îlot : tout le site est perdu."}`
+    : p.n > 5 && p.k === 1 ? `Un conteneur par îlot prend ${nombre(P.aire, 0)} m². Des îlots de six en prendraient ${nombre(100 * gain, 0)} % de moins, à condition de prouver qu’un feu ne se propage pas dans l’îlot.`
     : p.k > 1 ? `Regrouper les conteneurs réduit la surface, mais un sinistre peut toucher tout l’îlot : ${nombre(Math.min(p.k, p.n) * 5.016, 0)} MWh à la fois.`
-    : `Les équipements n’occupent que ${nombre(100 * occ, 0)} % du terrain. Le reste, ce sont les distances de sécurité, la voie d’accès et la réserve d’eau.`, false);
+    : `Les équipements n’occupent que ${nombre(100 * occ, 0)} % du terrain. Le reste, ce sont les distances de sécurité, la voie d’accès et la réserve d’eau.`, feu >= 0);
 }
 B.demarrer();
 </script>

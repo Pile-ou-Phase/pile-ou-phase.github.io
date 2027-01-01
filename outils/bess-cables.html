@@ -40,7 +40,18 @@ const B = Banc({
 const dit = B.ajouter(B.dit());
 const tab = document.createElement("div"); tab.className = "defile"; tab.style.gridColumn = "1/-1"; B.ajouter(tab);
 const g = graphe({ titre: "Pertes en ligne selon la longueur", h: 250, ny: "%", nx: "longueur (m)", unite: "%", dec: 2, curseur: 50 });
-const gb = graphe({ titre: "Aluminium à poser, par kilomètre et par MW", h: 250, ny: "tonnes", fixe: true, dec: 1, gx: [[0, "Continu"], [1, "690 V"], [2, "20 kV"]] });
+const gb = graphe({ titre: "Aluminium à poser, par kilomètre et par MW", h: 250, ny: "tonnes", fixe: true, dec: 1, gx: [[1, "Continu"], [2, "690 V"], [3, "20 kV"]] });
+// Les conducteurs vus en bout, tous à la même échelle : un disque par pôle ou par phase, réunissant tous les câbles en parallèle
+let R3 = null;
+const cv = document.createElement("figure"); cv.className = "vue"; cv.style.gridColumn = "1/-1"; cv.innerHTML = `<h3>Section d’aluminium à poser, à l’échelle</h3><svg class="gr" role="img" aria-label="Section des conducteurs des trois liaisons, à la même échelle"></svg>`; B.ajouter(cv);
+let large = 0; new ResizeObserver(() => { const l = Math.round(cv.clientWidth); if (l && l !== large) { large = l; voir(); } }).observe(cv);
+function voir() {
+  if (!large || !R3) return; const s = cv.lastChild, d = R3.map(l => 2 * Math.sqrt(l.S / Math.PI)), larg = (i, k) => R3[i].n * d[i] * k + (R3[i].n - 1) * 5, place = (i, k) => Math.max(larg(i, k), 104) + 12; let k = 1.7; while (place(0, k) + place(1, k) + Math.max(larg(2, k), 94) + 2 > large && k > .02) k *= .98;
+  const H = Math.max(...d) * k + 58; let x = 1, t = "";
+  R3.forEach((l, i) => { const D = d[i] * k, y = H - 50 - D / 2, x0 = i === 2 ? large - Math.max(larg(2, k), 94) - 1 : x; for (let j = 0; j < l.n; j++) t += `<circle class="f-${l.c}" cx="${(x0 + D / 2 + j * (D + 5)).toFixed(1)}" cy="${y.toFixed(1)}" r="${(D / 2).toFixed(1)}"/>`; t += `<text class="etq" x="${x0}" y="${H - 28}">${["Continu", "690 V", "20 kV"][i]}</text><text x="${x0}" y="${H - 9}">${l.n} × ${nombre(l.S, 0)} mm²</text>`; x = x0 + place(i, k) + (large > 600 ? 16 : 0); });
+  t += `<path class="c-encre" stroke-width="2" d="M${large - 1} 6v8M${large - 1} 10h${-50 * k}M${large - 1 - 50 * k} 6v8"/><text x="${large - 1}" y="30" text-anchor="end">5 cm</text>`;
+  s.setAttribute("viewBox", `0 0 ${large} ${H}`); s.style.height = H + "px"; s.innerHTML = t;
+}
 B.cote2(g, gb);
 function maj(p) {
   const P = p.P * 1e6, r = L3.map(l => { const I = l.i(P), S = Math.max(I / p.J, l.min || 0), J = I / S, perte = RHO * J * p.L * l.k, m = l.n * S * p.L * 2.7e-3; return { ...l, I, S, J, perte, m, e: perte * p.P * p.h }; });
@@ -50,7 +61,7 @@ function maj(p) {
   g.maj({ x: [0, 500], y: [0, Math.max(1, Math.ceil(100 * RHO * p.J * 500 * L3[1].k))], courbes: r.map((l, i) => ({ x: X, y: X.map(x => 100 * RHO * l.J * x * l.k), c: l.c, nom: l.nom, tirets: [0, 1, "2 5"][i] })) });
   g.curseur(p.L);
   const t = r.map(l => l.m / p.L * 1000 / p.P / 1000);
-  gb.maj({ x: [-.6, 2.6], y: [0, 1.15 * Math.max(...t)], barres: r.map((l, i) => ({ x: i, y: t[i], c: l.c, l: 44 })), points: [] });
+  R3 = r; voir(); gb.maj({ x: [.4, 3.6], y: [0, 1.15 * Math.max(...t)], barres: r.map((l, i) => ({ x: i + 1, y: t[i], c: l.c, l: 44 })), points: [] });
   const [dc, bt, h] = r;
   dit.maj(p.L > 100 ? `Sur ${p.L} m, la liaison en 690 V perdrait ${nombre(100 * bt.perte, 1)} % et demanderait ${nombre(bt.m / 1000, 1)} t d’aluminium. Au-delà de quelques dizaines de mètres, on passe en HTA.`
     : `Pour ${nombre(p.P, 1)} MW, il faut ${nombre(bt.I, 0)} A en 690 V et seulement ${nombre(h.I, 0)} A en 20 kV. On place donc le transformateur au pied des conteneurs, et la HTA fait la distance.`, p.L > 100);

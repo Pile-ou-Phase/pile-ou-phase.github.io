@@ -18,36 +18,81 @@
 <h2>Le modèle utilisé</h2>
 <div><p>La batterie fournit ce qui dépasse le plafond $P_c$ et se recharge dès que la consommation repasse dessous. Pour une pointe, elle doit contenir :</p>
 $$E=\frac1{\eta_d}\int\max\bigl(0,\;P(t)-P_c\bigr)\,dt\qquad P_{bat}=P_{max}-P_c$$</div>
-<div><p>Le profil de consommation est un profil type, réglable, pas une mesure. Rendement de décharge : 94 %, et 94 % aussi à la charge. Si deux pointes sont rapprochées, la batterie n’a pas le temps de se recharger entre les deux : l’outil en tient compte.</p></div>
+<div><p>Le profil de consommation est un profil type, réglable, pas une mesure. Rendement de décharge : 94 %, et 94 % aussi à la charge. La recharge ne dépasse ni le plafond, ni la puissance de la batterie. Si deux pointes sont rapprochées, la batterie n’a pas le temps de se recharger entre les deux : l’outil en tient compte.</p></div>
 </section>
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil, ETA = .94, dt = 1 / 12, H = Array.from({ length: 289 }, (_, i) => i * dt);
+let t = 9, tenu = 0, J = null;   // heure affichée, attente en secondes, journée calculée
 const B = Banc({
   reglages: [
     { id: "c", nom: "Plafond visé", min: 55, max: 100, pas: 1, val: 80, texte: v => v + " % de la pointe" },
     { id: "f", nom: "Forme de la pointe", val: "etroite", choix: [["etroite", "Étroite"], ["large", "Large"], ["double", "Deux pointes"]] },
     { id: "pm", nom: "Pointe du site", min: 500, max: 5000, pas: 100, val: 2000, unite: "kW" }
-  ], maj
+  ], maj,
+  anime(p, dt) { av += 60 * dt; if ((tenu -= dt) <= 0) { if (t >= 24) t = 0; else { t = Math.min(24, t + dt); if (t >= 24) tenu = 1.5; } } montrer(); }   // une heure par seconde
 });
+// Scène animée, dessinée à la largeur de l'écran. faire(L) rend [titre, hauteur, contenu].
+function scene(nom, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1";
+  f.innerHTML = `<h3></h3><svg class="gr" role="img" aria-label="${nom}"></svg>`; const [h, s] = f.children; let L = 0;
+  const S = { el: f, maj() { if (!L) return; const [t, ht, x] = faire(L); h.innerHTML = t; s.setAttribute("viewBox", `0 0 ${L} ${ht}`); s.style.height = ht + "px"; s.innerHTML = x; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; S.maj(); } }).observe(f);
+  return S;
+}
+// Pointes qui avancent le long d'un trajet : leur sens est celui de l'énergie, leur taille suit la puissance (0 à 1)
+let av = 0;
+function flux(pts, sens, part, c) {
+  if (part < .004) return ""; const t = 2.5 + 5.5 * Math.sqrt(Math.min(1, part)), l = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), T = l.reduce((a, b) => a + b, 0); let s = "";
+  for (let d = av % 24; d < T; d += 24) {
+    let r = sens > 0 ? d : T - d, i = 0; while (i < l.length - 1 && r > l[i]) r -= l[i++];
+    const [a, b] = [pts[i], pts[i + 1]], u = (b[0] - a[0]) / l[i], v = (b[1] - a[1]) / l[i], x = a[0] + u * r, y = a[1] + v * r, p = u * t * sens, q = v * t * sens;
+    s += `<path opacity="${Math.min(1, d / 12, (T - d) / 12).toFixed(2)}" d="M${(x + p).toFixed(1)} ${(y + q).toFixed(1)}L${(x - p * .8 - q).toFixed(1)} ${(y - q * .8 + p).toFixed(1)}L${(x - p * .8 + q).toFixed(1)} ${(y - q * .8 - p).toFixed(1)}Z"/>`;
+  }
+  return `<g class="f-${c}">${s}</g>`;
+}
+// Batterie remplie à la part n (0 à 1), coin haut gauche en (x, y)
+const pile = (x, y, l, h, n, c = "bandeau") => `<path class="f-encre" d="M${x + l * .32} ${y - 6}h${l * .36}v6h${-l * .36}z"/><rect class="f-${c}" x="${x + 3}" y="${(y + 3 + (h - 6) * (1 - n)).toFixed(1)}" width="${l - 6}" height="${((h - 6) * n).toFixed(1)}" rx="1.5"/><rect class="c-encre" x="${x}" y="${y}" width="${l}" height="${h}" rx="4" stroke-width="2.2"/>`;
+const pylone = (x, y) => `<path class="c-encre" stroke-width="2" transform="translate(${x} ${y})" d="M0 -28L-15 28M0 -28L15 28M-20 -10h40M-16 4h32M-9 10L12 26M9 10L-12 26"/>`;
+const montrer = () => { gc.curseur(t); sc.maj(); };
+const dit = B.ajouter(B.dit()), sc = scene("Puissances échangées entre le réseau, le site et la batterie à l’heure choisie", L => {
+  const { p, P, r, E } = J, i = Math.min(287.999, t / dt), k = Math.floor(i), v = a => a[k] + (a[k + 1] - a[k]) * (i - k), site = v(P), res = v(r.net), b = site - res, plein = E > 0 ? 1 - v(r.e) / E : 1, m = Math.round(t * 60);
+  const x0 = 34, x1 = L - 40, xm = L / 2, y = 44, gros = (z, x, a) => `<text class="etq" x="${x}" y="96" text-anchor="${a}" style="font-size:17px">${z}</text>`, kW = w => nombre(w, 0) + " kW", n = Math.abs(b) < .002 * p.pm;
+  return [`Le site à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`, 178,
+    pylone(x0, y) + gros(kW(res), 0, "start") + `<text x="0" y="114">pris au réseau</text>`
+    + `<path class="c-encre" stroke-width="2.2" transform="translate(${x1} ${y})" d="M-28 26V-4l16 10V-4l16 10V-22h24v48zM-18 16h6M-2 16h6"/>` + gros(kW(site), L, "end") + `<text x="${L}" y="114" text-anchor="end">consommés</text>`
+    + `<path class="c-trait" stroke-width="2" d="M${x0 + 36} ${y}H${x1 - 38}M${xm} ${y}V88"/><circle class="f-encre" cx="${xm}" cy="${y}" r="4"/>` + flux([[x0 + 36, y], [xm - 6, y]], 1, res / p.pm, "doux") + flux([[xm + 6, y], [x1 - 38, y]], 1, site / p.pm, "doux") + flux([[xm, y + 5], [xm, 87]], b > 0 ? -1 : 1, n ? 0 : Math.abs(b) / p.pm * 2, b > 0 ? "puissance" : "tension")
+    + pile(xm - 25, 96, 50, 60, plein) + `<text x="${xm + 34}" y="${134}">${n ? (plein > .995 ? "pleine" : "en attente") : b > 0 ? "fournit" : "se recharge"}</text>` + (n ? "" : `<text class="etq" x="${xm + 34}" y="154">${kW(Math.abs(b))}</text>`) + `<text class="etq" x="${xm}" y="174" text-anchor="middle">${nombre(100 * plein, 0)} %</text>`];
+});
+B.ajouter(sc);
 const bosse = (t, m, l) => Math.exp(-(((t - m) / l) ** 2));
 const charge = (t, f) => { const base = .32 + .28 * bosse(t, 13, 5.5); return f === "etroite" ? base + .42 * bosse(t, 11, .9) : f === "large" ? base + .4 * bosse(t, 13, 3) : base + .42 * bosse(t, 9.5, .8) + .4 * bosse(t, 14, .9); };
-const dit = B.ajouter(B.dit()), gx = [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]);
-const gc = graphe({ titre: "Puissance prise au réseau", h: 260, ny: "kW", unite: "kW", dec: 0, gx, curseur: 11 }), ge = graphe({ titre: "Énergie à installer selon la baisse de la pointe", h: 260, ny: "kWh", nx: "baisse de la pointe (kW)", unite: "kWh", dec: 0, fixe: true });
+const gx = [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]);
+const gc = graphe({ titre: "Puissance prise au réseau", h: 260, ny: "kW", unite: "kW", dec: 0, gx, curseur: t, lecture: x => { t = x; tenu = 3; sc.maj(); } }), ge = graphe({ titre: "Énergie à installer selon la baisse de la pointe", h: 260, ny: "kWh", nx: "baisse de la pointe (kW)", unite: "kWh", dec: 0, fixe: true });
 B.cote2(gc, ge);
 const mes = B.ajouter(B.mesures([["p", "Puissance de la batterie"], ["e", "Énergie de la batterie"], ["d", "Durée"], ["k", "Énergie par kW gagné"], ["m", "Pour gagner 1 kW de plus"]]));
-function besoin(P, c) { let e = 0, max = 0; const net = P.map(v => { let b = 0; if (v > c) { b = v - c; e += b * dt / ETA; } else if (e > 0) { b = -Math.min(c - v, e / dt / ETA, 1e9); e += b * dt * ETA; } if (e < 1e-9) e = 0; max = Math.max(max, e); return v - b; }); return { E: max, net }; }
+// La journée est répétée deux fois : la batterie doit aussi finir de se recharger avant le lendemain
+function besoin(P, c, Pb) {
+  let e = 0, max = 0, net = [], vide = [];   // vide : énergie à rendre à la batterie, au début de chaque pas
+  for (let j = 0; j < 2; j++) vide = [], net = P.slice(0, 288).map(v => {
+    let b = 0; vide.push(e); if (v > c) { b = v - c; e += b * dt / ETA; } else if (e > 0) { b = -Math.min(c - v, Pb, e / dt / ETA); e += b * dt * ETA; }
+    if (e < 1e-9) e = 0; max = Math.max(max, e); return v - b;
+  });
+  net.push(net[0]); vide.push(e); return { E: max, net, e: vide };
+}
 function maj(p) {
-  const brut = H.map(t => charge(t, p.f)), m = Math.max(...brut), P = brut.map(v => v / m * p.pm), c = p.c / 100 * p.pm, r = besoin(P, c), gagne = p.pm - c;
+  const brut = H.map(t => charge(t, p.f)), m = Math.max(...brut), P = brut.map(v => v / m * p.pm), c = p.c / 100 * p.pm, gagne = p.pm - c, r = besoin(P, c, gagne); J = { p, P, r, E: r.E }; sc.maj();
   gc.maj({ x: [0, 24], y: [0, 1.1 * p.pm], courbes: [{ x: H, y: P, c: "doux", nom: "sans batterie", tirets: 1 }, { x: H, y: r.net, c: "puissance", nom: "avec batterie", aire: 1 }], droites: [{ y: c, c: "encre", nom: "plafond" }] });
-  const X = Array.from({ length: 46 }, (_, i) => i / 100 * p.pm), Y = X.map(x => besoin(P, p.pm - x).E), pente = besoin(P, c - 1).E - r.E;
-  ge.maj({ x: [0, .45 * p.pm], y: [0, 1.05 * Y[45]], courbes: [{ x: X, y: Y, c: "bandeau", nom: "énergie nécessaire" }], points: [{ x: gagne, y: r.E, c: "encre", nom: nombre(r.E, 0) + " kWh" }] });
+  const X = Array.from({ length: 46 }, (_, i) => i / 100 * p.pm), Y = X.map(x => besoin(P, p.pm - x, x).E), pente = besoin(P, c - 1, gagne + 1).E - r.E;
+  ge.maj({ x: [0, .45 * p.pm], y: [0, 1.2 * Y[45]], courbes: [{ x: X, y: Y, c: "bandeau", nom: "énergie nécessaire" }], points: [{ x: gagne, y: r.E, c: "encre", nom: `<tspan dx="-20" dy="-12">${nombre(r.E, 0)} kWh</tspan>` }] });
   mes.maj({ p: nombre(gagne, 0) + " kW", e: nombre(r.E, 0) + " kWh", d: gagne ? nombre(r.E / gagne, 1) + " h" : "–", k: gagne ? nombre(r.E / gagne, 1) + " kWh" : "–", m: "+ " + nombre(pente, 1) + " kWh" });
   dit.maj(!gagne ? "Au plafond actuel, il n’y a rien à écrêter."
     : pente > 1.6 * r.E / gagne ? `Les premiers kilowatts sont faciles à gagner. Ici, chaque kilowatt de plus demande ${nombre(pente, 1)} kWh, car il faut écrêter de plus en plus longtemps.`
     : `La pointe est ${p.f === "large" ? "large" : "courte"} : ${nombre(gagne, 0)} kW de moins demandent ${nombre(r.E, 0)} kWh, soit une batterie de ${nombre(r.E / gagne, 1)} h.`);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); sc.el.append(d); }
 </script>
 </body>
 </html>

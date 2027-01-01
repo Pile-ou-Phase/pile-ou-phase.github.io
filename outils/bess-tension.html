@@ -23,6 +23,7 @@ $$\left|\,\tension{V_0}(SOC)-\tension{V_{lue}}\,\right|\le\varepsilon$$</div>
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil;
+let av = 0, sens = -1, tenu = 0, S0 = null;   // avance et sens du balayage, attente en secondes, état à dessiner
 // Tension à vide de la LFP : état de charge en %, tension en V
 const S = [0, .5, 1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97, 98, 99, 99.5, 100];
 const V = [2.2862, 2.6835, 2.7833, 2.8952, 2.9673, 3.0647, 3.1455, 3.1967, 3.212, 3.2343, 3.2547, 3.2703, 3.2826, 3.2921, 3.2973, 3.2995, 3.3014, 3.3035, 3.3063, 3.3108, 3.3185, 3.3345, 3.3403, 3.3425, 3.3447, 3.3463, 3.3487, 3.3618, 3.3963, 3.5305];
@@ -39,16 +40,39 @@ const B = Banc({
     { id: "chimie", nom: "Chimie de la cellule", val: "lfp", choix: [["lfp", "LFP"], ["nmc", "NMC"]] },
     { id: "soc", nom: "État de charge réel", min: 2, max: 100, pas: 1, val: 55, unite: "%" },
     { id: "err", nom: "Erreur de mesure", min: 1, max: 20, pas: 1, val: 5, texte: v => "± " + v + " mV" }
-  ], maj
+  ], maj,
+  anime(p, dt) {   // la cellule se vide puis se remplit, 7 % par seconde
+    if ((tenu -= dt) > 0) return; av += 7 * dt; if (av < 1) return; const n = Math.floor(av); av -= n;
+    let s = p.soc + sens * n; if (s <= 2 || s >= 100) { s = s <= 2 ? 2 : 100; sens = -sens; tenu = 1; } B.regler("soc", s);
+  }
 });
+// Scène animée, dessinée à la largeur de l'écran. faire(L) rend [titre, hauteur, contenu].
+function scene(nom, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1";
+  f.innerHTML = `<h3></h3><svg class="gr" role="img" aria-label="${nom}"></svg>`; const [h, s] = f.children; let L = 0;
+  const S = { el: f, maj() { if (!L) return; const [t, ht, x] = faire(L); h.innerHTML = t; s.setAttribute("viewBox", `0 0 ${L} ${ht}`); s.style.height = ht + "px"; s.innerHTML = x; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; S.maj(); } }).observe(f);
+  return S;
+}
+// Batterie remplie à la part n (0 à 1), coin haut gauche en (x, y)
+const pile = (x, y, l, h, n, c = "bandeau") => `<path class="f-encre" d="M${x + l * .32} ${y - 6}h${l * .36}v6h${-l * .36}z"/><rect class="f-${c}" x="${x + 3}" y="${(y + 3 + (h - 6) * (1 - n)).toFixed(1)}" width="${l - 6}" height="${((h - 6) * n).toFixed(1)}" rx="1.5"/><rect class="c-encre" x="${x}" y="${y}" width="${l}" height="${h}" rx="4" stroke-width="2.2"/>`;
 const dit = B.ajouter(B.dit());
+// Ce qui se passe dans la cellule, et ce que le BMS en voit
+const sc = scene("Charge réelle, tension lue et charge que le BMS peut en déduire", L => {
+  const { p, u, a, b } = S0, large = L > 560, xv = 78, lv = large ? 170 : Math.min(190, L - xv), xj = large ? xv + lv + 40 : 0, lj = L - xj - 1, yj = large ? 34 : 150, X = s => xj + s / 100 * lj;
+  return [p.chimie === "lfp" ? "Une cellule LFP au repos" : "Une cellule NMC au repos", large ? 122 : 200,
+    pile(4, 12, 48, 70, p.soc / 100) + `<text class="etq" x="28" y="104" text-anchor="middle" style="font-size:17px">${p.soc} %</text><text x="28" y="120" text-anchor="middle">réels</text>
+    <rect class="f-pale" x="${xv}" y="16" width="${lv}" height="62" rx="6"/><rect class="c-encre" x="${xv}" y="16" width="${lv}" height="62" rx="6" stroke-width="2"/><text class="etq" x="${xv + lv / 2}" y="58" text-anchor="middle" style="font-size:32px;stroke:none">${nombre(u, 3)} V</text><text x="${xv + lv / 2}" y="104" text-anchor="middle">tension lue, à ± ${p.err} mV</text>
+    <rect class="f-trait" x="${xj}" y="${yj}" width="${lj}" height="24" rx="3"/><rect class="f-chute" x="${X(a).toFixed(1)}" y="${yj}" width="${Math.max(3, X(b) - X(a)).toFixed(1)}" height="24" rx="3"/><path class="c-encre" stroke-width="3" d="M${X(p.soc).toFixed(1)} ${yj - 7}v38"/><text x="${xj}" y="${yj + 44}">0</text><text x="${xj + lj}" y="${yj + 44}" text-anchor="end">100 %</text><text x="${xj + lj / 2}" y="${yj + 44}" text-anchor="middle">charge possible pour le BMS</text>`];
+});
+B.ajouter(sc);
 const gv = graphe({ titre: "Tension à vide", h: 260, ny: "V", nx: "état de charge (%)", unite: "V", dec: 3, fixe: true });
 const gl = graphe({ titre: "Largeur du doute sur l’état de charge", h: 260, ny: "points", nx: "état de charge réel (%)", dec: 0, fixe: true });
 B.cote2(gv, gl);
 const mes = B.ajouter(B.mesures([["u", "Tension lue"], ["p", "État de charge possible"], ["l", "Doute"], ["e", "Doute sur un conteneur de 5 MWh"]]));
 
 function maj(p) {
-  const c = cellules[p.chimie], [a, b] = plage(c, p.soc, p.err), u = c.f(p.soc), dedans = X.filter(x => x >= a && x <= b);
+  const c = cellules[p.chimie], [a, b] = plage(c, p.soc, p.err), u = c.f(p.soc), dedans = X.filter(x => x >= a && x <= b); S0 = { p, u, a, b }; sc.maj();
   gv.maj({ x: [0, 100], y: c.y, courbes: [
     { x: dedans, y: dedans.map(c.f), c: "chute", aire: 1 },
     { x: X, y: c.v, c: "tension", nom: c.nom },
@@ -59,12 +83,18 @@ function maj(p) {
   mes.maj({ u: nombre(u, 3) + " V", p: nombre(a, 0) + " à " + nombre(b, 0) + " %", l: nombre(b - a, 0) + " points", e: nombre((b - a) / 100 * 5, 2) + " MWh" });
   const flou = b - a > 12;
   dit.maj(p.chimie === "nmc" ? "La tension de la NMC monte régulièrement : elle suffit presque à lire l’état de charge."
-    : flou ? `Entre ${nombre(a, 0)} et ${nombre(b, 0)} %, la tension bouge moins que l’erreur de mesure. Le BMS doit compter les ampères-heures.`
+    : flou ? "Sur ce palier, la tension bouge moins que l’erreur de mesure. Le BMS ne peut pas s’y fier : il doit compter les ampères-heures."
     : p.soc > 90 ? "En fin de charge, la tension remonte vite : c’est là que le BMS peut se recaler."
     : p.soc < 12 ? "En fin de décharge, la tension chute : l’état de charge redevient lisible."
     : "La courbe est un peu moins plate ici, mais quelques millivolts de plus suffisent à perdre l’information.", flou);
 }
+// Le message change pendant le balayage : sa place est réservée, pour que la page ne bouge pas
+dit.el.style.minHeight = B.scene.clientWidth < 350 ? "9.2em" : B.scene.clientWidth < 600 ? "7.7em" : "4.7em";
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); sc.el.append(d); }
+// Le lecteur déplace lui-même la charge : le balayage s'arrête
+B.scene.parentNode.querySelectorAll("input")[0].addEventListener("input", () => { const b = sc.el.querySelector("button"); if (b.textContent === "Pause") b.click(); });
 </script>
 </body>
 </html>

@@ -25,6 +25,7 @@ $$C_0=c_E\,d+c_P\qquad VAN=-C_0+\sum_{t=1}^{D}\frac{R_t-O_t}{(1+r)^t}$$
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil;
+let an = 4, tenu = 0;   // année affichée, attente en secondes
 const B = Banc({
   reglages: [
     { id: "d", nom: "Durée de la batterie", min: 1, max: 6, pas: .5, val: 2, dec: 1, unite: "h" },
@@ -36,7 +37,8 @@ const B = Banc({
     { id: "r", nom: "Taux d’actualisation", min: 3, max: 14, pas: .5, val: 8, dec: 1, unite: "%" },
     { id: "D", nom: "Durée du projet", min: 8, max: 25, pas: 1, val: 15, unite: "ans" },
     { id: "cy", nom: "Cycles par jour", min: .3, max: 2, pas: .1, val: 1, dec: 1 }
-  ], maj
+  ], maj,
+  anime(p, dt) { if ((tenu -= dt) <= 0) { if (an >= p.D) an = 0; else { an = Math.min(p.D, an + p.D / 12 * dt); if (an >= p.D) tenu = 2.5; } } gc.curseur(an); }   // la vie du projet défile en 12 s
 });
 function dessin(titre, faire) {
   const f = document.createElement("figure"); f.className = "vue"; f.innerHTML = `<h3>${titre}</h3><svg class="gr" role="img" aria-label="${titre}"></svg>`;
@@ -46,7 +48,7 @@ function dessin(titre, faire) {
   return V;
 }
 const dit = B.ajouter(B.dit());
-const gc = graphe({ titre: "Trésorerie cumulée, pour 1 MW", h: 290, ny: "k€", nx: "années", unite: "k€", dec: 0, curseur: 10 });
+const gc = graphe({ titre: "Trésorerie cumulée, pour 1 MW", h: 290, ny: "k€", nx: "années", unite: "k€", dec: 0, curseur: an, lecture: x => { an = x; tenu = 3; } });
 let sens = [], v0 = 0;
 const tor = dessin("Effet de ± 20 % sur la VAN (k€/MW)", L => {
   const lab = Math.min(150, L * .34), m = 46, tous = sens.flatMap(s => [s.b, s.h]), a = Math.min(...tous), b = Math.max(...tous), X = v => lab + m + (v - a) / (b - a || 1) * (L - lab - 2 * m), h = 40; let t = "";
@@ -66,7 +68,7 @@ function maj(p) {
   f.forEach((v, i) => { a += v; b += v / (1 + r) ** (i + 1); X.push(i + 1); Y.push(a); Z.push(b); });
   const lo = Math.min(...Y, ...Z), hi = Math.max(...Y, ...Z, .15 * C);
   gc.maj({ x: [0, p.D], y: [lo * 1.08, hi * 1.12], courbes: [{ x: X, y: Y, c: "doux", nom: "sans actualiser", tirets: 1 }, { x: X, y: Z, c: "puissance", nom: "actualisée" }] });
-  v0 = van(p); const v = (k, s) => van({ ...p, [k]: p[k] * s });
+  if (an > p.D) an = p.D; v0 = van(p); const v = (k, s) => van({ ...p, [k]: p[k] * s });
   sens = [["rev", "Revenu"], ["ce", "Coût énergie"], ["cp", "Coût puissance"], ["r", "Taux"], ["ox", "Exploitation"]].map(([k, nom]) => ({ nom, b: v(k, .8), h: v(k, 1.2) })).sort((x, y) => Math.abs(y.h - y.b) - Math.abs(x.h - x.b)); tor.maj();
   const act = f.reduce((s, _, i) => s + 1 / (1 + r) ** (i + 1), 0), seuil = C / act + p.ox, E = 365 * p.cy * p.d * .85 * .97, lcos = (C + act * (p.ox + E / .86 * .04)) / (act * E) * 1000, t = tri(p), iR = Y.findIndex(y => y >= 0), ret = iR > 0 ? iR - Y[iR] / (Y[iR] - Y[iR - 1]) : NaN;
   mes.maj({ c: nombre(C, 0) + " k€/MW", van: nombre(v0, 0) + " k€/MW", tri: isFinite(t) ? nombre(100 * t, 1) + " %" : "–", s: nombre(seuil, 0) + " k€/MW/an", l: nombre(lcos, 0) + " €/MWh", ret: isFinite(ret) ? nombre(ret, 1) + " ans" : "jamais" });
@@ -74,6 +76,8 @@ function maj(p) {
     : `Le projet passe, avec un investissement de ${nombre(C / p.d, 0)} €/kWh. Le paramètre qui pèse le plus est ${({ Revenu: "le revenu", "Coût énergie": "le coût lié à l’énergie", "Coût puissance": "le coût lié à la puissance", Taux: "le taux d’actualisation", Exploitation: "l’exploitation" })[sens[0].nom]}${sens[0].nom === "Revenu" ? " : c’est aussi le plus incertain" : ""}.`, v0 < 0);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); gc.el.append(d); }
 </script>
 </body>
 </html>

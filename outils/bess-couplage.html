@@ -22,32 +22,66 @@ $$\left\{\begin{aligned}\eta_{AC}&=0{,}985\times0{,}992^2\times0{,}985\times0{,}
 </section>
 </main>
 <script>
-const { Banc, graphe, symbole, nombre } = Outil;
+const { Banc, graphe, nombre } = Outil;
+let t = 11, tenu = 0, J = null;   // heure affichée, attente en secondes, journée calculée
 const B = Banc({
   reglages: [
     { id: "c", nom: "Couplage", val: "ac", choix: [["ac", "Côté alternatif (AC)"], ["dc", "Côté continu (DC)"]] },
     { id: "r", nom: "Champ solaire / onduleur", min: 1, max: 2, pas: .05, val: 1.4, dec: 2 },
     { id: "pb", nom: "Puissance de la batterie / onduleur", min: .1, max: 1, pas: .05, val: .5, dec: 2 },
     { id: "d", nom: "Durée de la batterie", min: 1, max: 4, pas: .5, val: 2, dec: 1, unite: "h" }
-  ], maj
+  ], maj,
+  anime(p, dt) { av += 60 * dt; if ((tenu -= dt) <= 0) { if (t >= 24) t = 0; else { t = Math.min(24, t + dt); if (t >= 24) tenu = 1.5; } } montrer(); }   // une heure par seconde
 });
-const sch = B.ajouter(B.schema("0 0 600 232", "Schéma du couplage")), dit = B.ajouter(B.dit());
-const g = B.ajouter(graphe({ titre: "Puissances sur la journée", h: 260, ny: "onduleur solaire = 1", dec: 2, curseur: 13, gx: [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]) }));
+// Scène animée, dessinée à la largeur de l'écran. faire(L) rend [titre, hauteur, contenu].
+function scene(nom, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1";
+  f.innerHTML = `<h3></h3><svg class="gr" role="img" aria-label="${nom}"></svg>`; const [h, s] = f.children; let L = 0;
+  const S = { el: f, maj() { if (!L) return; const [t, ht, x] = faire(L); h.innerHTML = t; s.setAttribute("viewBox", `0 0 ${L} ${ht}`); s.style.height = ht + "px"; s.innerHTML = x; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; S.maj(); } }).observe(f);
+  return S;
+}
+// Pointes qui avancent le long d'un trajet : leur sens est celui de l'énergie, leur taille suit la puissance (0 à 1)
+let av = 0;
+function flux(pts, sens, part, c) {
+  if (part < .004) return ""; const t = 2.5 + 5.5 * Math.sqrt(Math.min(1, part)), l = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), T = l.reduce((a, b) => a + b, 0); let s = "";
+  for (let d = av % 24; d < T; d += 24) {
+    let r = sens > 0 ? d : T - d, i = 0; while (i < l.length - 1 && r > l[i]) r -= l[i++];
+    const [a, b] = [pts[i], pts[i + 1]], u = (b[0] - a[0]) / l[i], v = (b[1] - a[1]) / l[i], x = a[0] + u * r, y = a[1] + v * r, p = u * t * sens, q = v * t * sens;
+    s += `<path opacity="${Math.min(1, d / 12, (T - d) / 12).toFixed(2)}" d="M${(x + p).toFixed(1)} ${(y + q).toFixed(1)}L${(x - p * .8 - q).toFixed(1)} ${(y - q * .8 + p).toFixed(1)}L${(x - p * .8 + q).toFixed(1)} ${(y - q * .8 - p).toFixed(1)}Z"/>`;
+  }
+  return `<g class="f-${c}">${s}</g>`;
+}
+// Batterie remplie à la part n (0 à 1), coin haut gauche en (x, y)
+const pile = (x, y, l, h, n, c = "bandeau") => `<path class="f-encre" d="M${x + l * .32} ${y - 6}h${l * .36}v6h${-l * .36}z"/><rect class="f-${c}" x="${x + 3}" y="${(y + 3 + (h - 6) * (1 - n)).toFixed(1)}" width="${l - 6}" height="${((h - 6) * n).toFixed(1)}" rx="1.5"/><rect class="c-encre" x="${x}" y="${y}" width="${l}" height="${h}" rx="4" stroke-width="2.2"/>`;
+const montrer = () => { g.curseur(t); sc.maj(); };
+const dit = B.dit();
+const g = graphe({ titre: "Puissances sur la journée", h: 260, ny: "onduleur solaire = 1", dec: 2, curseur: t, lecture: x => { t = x; tenu = 3; sc.maj(); }, gx: [0, 4, 8, 12, 16, 20, 24].map(h => [h, h + " h"]) });
 g.el.style.gridColumn = "1/-1";
-const mes = B.ajouter(B.mesures([["p", "Production écrêtée sans batterie"], ["re", "Récupérée par la batterie"], ["eta", "Rendement par la batterie"], ["rep", "Reporté au soir, en heures d’onduleur"]]));
+const mes = (B.mesures([["p", "Production écrêtée sans batterie"], ["re", "Récupérée par la batterie"], ["eta", "Rendement par la batterie"], ["rep", "Reporté au soir, en heures d’onduleur"]]));
 
-const boite = (x, y, a, b, nom, c = "") => `<g><path class="${c}" d="M${x - 24} ${y - 24}h48v48h-48zM${x - 24} ${y + 24}l48 -48"/><text x="${x - 11}" y="${y - 5}" text-anchor="middle" font-size="17">${a}</text><text x="${x + 11}" y="${y + 17}" text-anchor="middle" font-size="17">${b}</text>${nom ? `<text class="mot" x="${x}" y="${y - 34}" text-anchor="middle">${nom}</text>` : ""}</g>`;
-const pv = (x, y) => `<path d="M${x - 26} ${y - 22}h52v44h-52zM${x - 26} ${y}h52M${x - 9} ${y - 22}v44M${x + 9} ${y - 22}v44"/><text class="mot" x="${x}" y="${y - 34}" text-anchor="middle">Solaire</text>`;
-const bat = (x, y) => `<path d="M${x - 20} ${y - 22}h40v44h-40zM${x - 8} ${y - 22}v-7h16v7"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="17">+ −</text><text class="mot" x="${x}" y="${y + 44}" text-anchor="middle">Batterie</text>`;
-const transfo = (x, y) => `<circle cx="${x - 9}" cy="${y}" r="15"/><circle cx="${x + 9}" cy="${y}" r="15"/>`;
-const reseau = (x, y) => `<path d="M${x} ${y - 24}v48M${x} ${y - 16}l14 -9M${x} ${y}l14 -9M${x} ${y + 16}l14 -9"/><text class="mot" x="${x + 4}" y="${y - 38}" text-anchor="middle">Réseau</text>`;
-const AC = `<path d="M76 66H150M198 66H276M324 66H400M70 176H150M198 176H276M324 176H400M400 121H520"/><path stroke-width="4" d="M400 40V202"/>` + pv(50, 66) + boite(174, 66, "=", "∼", "Onduleur solaire") + transfo(300, 66) + bat(50, 170) + boite(174, 176, "=", "∼", "PCS") + transfo(300, 176) + reseau(520, 121) + `<text class="mot" x="400" y="24" text-anchor="middle">Bus HTA</text>`;
-const DC = `<path d="M76 66H250M70 176H126M174 176H250M250 121H316M364 121H421M469 121H520"/><path stroke-width="4" class="c-tension" d="M250 40V202"/>` + pv(50, 66) + bat(50, 170) + boite(150, 176, "=", "=", "Hacheur") + boite(340, 121, "=", "∼", "Onduleur commun") + transfo(445, 121) + reseau(520, 121) + `<text class="mot" x="250" y="24" text-anchor="middle">Bus continu</text>`;
-let montre = "";
+// Schéma dessiné à la largeur de l'écran, avec l'énergie qui circule à l'heure t
+const boite = (x, y, bas) => `<path class="c-encre" stroke-width="2.2" d="M${x - 22} ${y - 22}h44v44h-44zM${x - 22} ${y + 22}l44 -44M${x - 15} ${y - 13}h13M${x - 15} ${y - 7}h13${bas === "=" ? `M${x + 2} ${y + 9}h13M${x + 2} ${y + 15}h13` : `M${x + 2} ${y + 12}c2.200 -4.500 4.500 -4.500 7 0s4.500 4.500 7 0`}"/>`;
+const transfo = (x, y) => `<circle class="c-encre" stroke-width="2.2" cx="${x - 7}" cy="${y}" r="12"/><circle class="c-encre" stroke-width="2.2" cx="${x + 7}" cy="${y}" r="12"/>`;
+const sc = scene("Schéma du couplage, avec l’énergie qui circule à l’heure choisie", L => {
+  const { p, dispo, direct, charge, soir, niv } = J, i = Math.min(287.999, t * 12), k = Math.floor(i), v = a => a[k] + (a[k + 1] - a[k]) * (i - k), ch = v(charge), de = v(soir), dir = v(direct), sol = dir + ch, res = dir + de, pos = v(dispo), n = v(niv), m = Math.round(t * 60);
+  const ac = p.c === "ac", y1 = 62, y2 = 178, ym = 120, xs = 32, xr = L - 26, large = L > 520, mot = (x, y, z, a = "middle", c = "") => `<text x="${x}" y="${y}" text-anchor="${a}" ${c}>${z}</text>`, fort = 'style="fill:var(--encre);font-weight:600"';
+  const [xo, xt, xb] = ac ? [.3 * L, .5 * L, .68 * L] : [.3 * L, 0, .45 * L], xc = .63 * L, xu = .8 * L, cb = ch > de ? "tension" : "bandeau", Pb = Math.max(ch, de), sb = ch > de ? -1 : 1, cr = de > .5 * res ? "bandeau" : "puissance";
+  const fil = (a, b, y, s, q, c) => `<path class="c-encre" stroke-width="1.6" d="M${a} ${y}H${b}"/>` + flux([[a + 3, y], [b - 3, y]], s, q, c);
+  let c = `<path class="c-encre" stroke-width="2" d="M${xs - 24} ${y1 - 20}h48v40h-48zM${xs - 24} ${y1}h48M${xs - 8} ${y1 - 20}v40M${xs + 8} ${y1 - 20}v40"/>` + mot(xs, y1 - 28, "Solaire", "middle", fort) + mot(0, y1 + 38, "possible : " + nombre(pos, 2), "start") + (pos - sol > .005 ? `<text x="0" y="${y1 + 56}" style="fill:var(--courant);font-weight:600">perdu : ${nombre(pos - sol, 2)}</text>` : "")
+    + pile(xs - 20, y2 - 24, 40, 50, n) + mot(xs, y2 + 44, "Batterie", "middle", fort)
+    + `<path class="c-${ac ? "encre" : "tension"}" stroke-width="4.5" d="M${xb} ${y1 - 28}V${y2 + 28}"/>` + mot(xb, 16, ac ? "Bus HTA" : "Bus continu", "middle", fort)
+    + `<path class="c-encre" stroke-width="2.2" d="M${xr} ${ym - 24}v48M${xr} ${ym - 14}l13 -8M${xr} ${ym + 2}l13 -8M${xr} ${ym + 18}l13 -8"/>` + mot(L, ym - 36, "Réseau", "end", fort) + mot(L, ym + 46, nombre(res, 2), "end", fort);
+  if (ac) c += fil(xs + 25, xo - 23, y1, 1, sol, "puissance") + fil(xo + 23, xt - 20, y1, 1, sol, "puissance") + fil(xt + 20, xb - 2, y1, 1, sol, "puissance") + fil(xs + 21, xo - 23, y2, sb, Pb, cb) + fil(xo + 23, xt - 20, y2, sb, Pb, cb) + fil(xt + 20, xb - 2, y2, sb, Pb, cb) + fil(xb + 2, xr, ym, 1, res, cr)
+    + boite(xo, y1, "~") + boite(xo, y2, "~") + transfo(xt, y1) + transfo(xt, y2) + mot(xo, y1 - 30, large ? "Onduleur solaire" : "Onduleur", "middle", fort) + mot(xo, y2 + 40, "PCS", "middle", fort) + mot(xo, y2 - 30, Pb > .005 ? nombre(Pb, 2) : "au repos") + mot(xt + 8, y1 + 38, nombre(sol, 2));
+  else c += fil(xs + 25, xb - 2, y1, 1, sol, "puissance") + fil(xs + 21, xo - 23, y2, sb, Pb, cb) + fil(xo + 23, xb - 2, y2, sb, Pb, cb) + fil(xb + 2, xc - 23, ym, 1, res, cr) + fil(xc + 23, xu - 20, ym, 1, res, cr) + fil(xu + 20, xr, ym, 1, res, cr)
+    + boite(xo, y2, "=") + boite(xc, ym, "~") + transfo(xu, ym) + mot(xo, y2 + 40, "Hacheur", "middle", fort) + mot(xo, y2 - 30, Pb > .005 ? nombre(Pb, 2) : "au repos") + mot(xc, ym - 32, large ? "Onduleur commun" : "Onduleur", "middle", fort) + mot((xs + 25 + xb) / 2, y1 - 14, nombre(sol, 2));
+  return [`Couplage ${ac ? "AC" : "DC"}, à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`, 230, c];
+});
+B.ajouter(dit); B.ajouter(sc); B.ajouter(g); B.ajouter(mes);
 const eta = { ac: .985 ** 3 * .992 ** 3 * .95, dc: .99 ** 2 * .95 * .985 * .992 }, H = Array.from({ length: 289 }, (_, i) => i / 12), dt = 1 / 12;
 const cloche = t => t > 6 && t < 21 ? Math.sin(Math.PI * (t - 6) / 15) ** 1.4 : 0;
 function maj(p) {
-  if (montre !== p.c) { sch.dessin(p.c === "ac" ? AC : DC); montre = p.c; }
   const dispo = H.map(t => p.r * cloche(t) * .985), trop = dispo.map(v => Math.max(0, v - 1)), E = p.pb * p.d, dc = p.c === "dc";
   const charge = H.map(() => 0); let reste = E, pris = 0;
   if (dc) { const ordre = H.map((_, i) => i).filter(i => trop[i] > 0); for (const i of ordre) { const v = Math.min(p.pb, trop[i], reste / dt); charge[i] = v; reste -= v * dt; pris += v * dt; } }
@@ -57,7 +91,11 @@ function maj(p) {
   const direct = dispo.map((v, i) => Math.max(0, dc ? Math.min(1, v - charge[i]) : Math.min(1, v) - charge[i]));
   let vider = E - reste; const total = dispo.reduce((s, v) => s + v * dt, 0), perdu = trop.reduce((s, v) => s + v * dt, 0), rend = dc ? eta.dc / .985 : eta.ac / .985, soir = H.map(() => 0);
   vider *= rend; const rep = vider;
+  const rendu = vider;
   H.forEach((t, i) => { if (t >= 19.5 && vider > 1e-6) { const v = Math.min(p.pb, dc ? Math.max(0, 1 - direct[i]) : p.pb, vider / dt); soir[i] = v; vider -= v * dt; } });
+  // Remplissage de la batterie : l'énergie prise dans la journée, puis rendue le soir
+  let q = 0; const niv = H.map((_, i) => { const n = q; q += charge[i] * dt / E - (rendu ? soir[i] * dt / rendu * (E - reste) / E : 0); return Math.min(1, Math.max(0, n)); });
+  J = { p, dispo, direct, charge, soir, niv }; sc.maj();
   g.maj({ x: [0, 24], y: [0, Math.max(1.5, 1.05 * p.r)], courbes: [
     { x: H, y: dispo, c: "doux", nom: "solaire disponible", tirets: 1 }, { x: H, y: direct, c: "puissance", nom: "solaire direct", aire: 1 },
     { x: H, y: charge, c: "tension", nom: "charge", fin: 1, aire: 1 }, { x: H, y: soir, c: "bandeau", nom: "décharge", aire: 1 }], droites: [{ y: 1, c: "encre", nom: "plafond de l’onduleur" }] });
@@ -66,6 +104,8 @@ function maj(p) {
     : `En couplage AC, les ${nombre(100 * perdu / total, 1)} % écrêtés sont perdus. Mais chaque partie garde son onduleur : on peut ajouter une batterie à une centrale existante et l’exploiter seule.`);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); sc.el.append(d); }
 </script>
 </body>
 </html>

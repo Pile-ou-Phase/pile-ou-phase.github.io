@@ -12,7 +12,7 @@
 <body>
 <main>
 <h1>Combien de MVA pour tenir P et Q</h1>
-<p class="chapeau">Le réseau demande P et Q au point de livraison. Entre ce point et les PCS, les transformateurs consomment du réactif. Installe juste assez de MVA pour couvrir le rectangle.</p>
+<p class="chapeau">Le réseau demande P et Q au point de livraison. Entre ce point et les PCS, les transformateurs consomment du réactif. Installe juste assez de MVA pour couvrir le rectangle, et suis le courant quand le point de marche en fait le tour.</p>
 <div id="banc"></div>
 <section class="modele">
 <h2>Le modèle utilisé</h2>
@@ -20,11 +20,12 @@
 $$S_{dispo}=k_\theta\,\min\!\left(1,\tfrac{\tension U}{\tension{U_n}}\right)S_{inst}$$</div>
 <div><p>Les transformateurs, de puissance totale $S_{inst}$ et de réactance réduite $x$, perdent un peu de puissance active et consomment du réactif. En décharge :</p>
 $$\left\{\begin{aligned}P_{PDL}&=P_{PCS}-\chute{\Delta P}\\Q_{PDL}&=Q_{PCS}-x\,\frac{S^2}{S_{inst}}\left(\frac{\tension{U_n}}{\tension U}\right)^2\end{aligned}\right.$$
-<p>$\Delta P$ vaut 0,15 % à vide et 1,35 % de plus à pleine charge.</p></div>
+<p>$\Delta P$ vaut 0,15 % à vide et 1,35 % de plus à pleine charge. Le courant est tracé en convention générateur : positif avec la tension en décharge, en opposition en charge, en retard quand les PCS fournissent du réactif ($\varphi=\arg(P+jQ)$).</p></div>
 </section>
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil, PI = Math.PI;
+let pos = .06, J = null;   // position sur le contour exigé (0 à 1), domaine calculé
 const B = Banc({
   reglages: [
     { id: "q", nom: "Exigence au point de livraison", val: "hta", choix: [["hta", "HTA : −0,35 à +0,40 P"], ["htb", "HTB : −0,35 à +0,32 P"], ["zero", "P seule"]] },
@@ -33,12 +34,25 @@ const B = Banc({
     { id: "x", nom: "Réactance des transformateurs x", min: 4, max: 25, pas: 1, val: 7, unite: "%" },
     { id: "u", nom: "Tension du réseau", min: 90, max: 110, pas: 1, val: 100, texte: v => v + " % de U<sub>n</sub>" },
     { id: "t", nom: "Température de l’air", min: 20, max: 50, pas: 1, val: 35, unite: "°C" }
-  ], maj
+  ], maj,
+  anime(p, dt) { pos = (pos + dt / 24) % 1; parcourir(); }   // le tour du contour en 24 s
 });
 const dit = B.ajouter(B.dit());
 const g = graphe({ titre: "Domaine P-Q au point de livraison", h: 330, ny: "Q (Mvar), fournie en haut", nx: "charge ← P (MW) → décharge", carre: true, hmax: 430, fixe: true });
-const gs = graphe({ titre: "Puissance apparente à installer selon x", h: 330, ny: "MVA", nx: "réactance des transformateurs (%)", fixe: true });
-B.cote2(g, gs);
+const gs = graphe({ titre: "Puissance apparente à installer selon x", h: 200, ny: "MVA", nx: "réactance des transformateurs (%)", fixe: true });
+const gt = graphe({ titre: "Tension et courant d’une phase des PCS", h: 190, nx: "ms", dec: 2, fixe: true });
+const droite = document.createElement("div"); droite.style.cssText = "display:grid;gap:22px;min-width:0"; droite.append(gt.el, gs.el); B.cote2(g, droite);
+// Un point fait le tour de ce que le réseau exige. Le vecteur montre ce que les PCS doivent fournir pour lui.
+const MS = Array.from({ length: 101 }, (_, i) => i / 5);
+function parcourir() {
+  const { p, Si, S, x, u, cadre, dom } = J, X = cadre.x, Y = cadre.y, l = X.slice(1).map((v, i) => Math.hypot(v - X[i], Y[i + 1] - Y[i])), T = l.reduce((a, b) => a + b, 0);
+  let r = (p.q === "zero" ? 1 - Math.abs(1 - 2 * pos) : pos) * T, i = 0; while (i < l.length - 1 && r > l[i]) r -= l[i++];
+  const f = l[i] ? r / l[i] : 0, P = X[i] + f * (X[i + 1] - X[i]), Q = Y[i] + f * (Y[i + 1] - Y[i]), s = auPCS(P, Q, Si, x, u), a = P + pertes(s, Si), b = Q + x * s * s / Si / u / u, ok = s <= S * 1.0005, phi = Math.atan2(b, a);
+  g.maj({ ...dom, courbes: [...dom.courbes, { x: [], y: [], c: ok ? "tension" : "courant", nom: `demandé aux PCS : <b>${nombre(s, s < 20 ? 1 : 0)} MVA</b>` }],
+    vecteurs: [{ x: a, y: b, c: ok ? "tension" : "courant", l: 3.4 }, { x0: P, y0: Q, x: a, y: b, c: "chute", l: 2.4 }], points: [...dom.points, { x: P, y: Q, c: "encre" }] });
+  gt.titre(Math.abs(P) < .02 * p.P ? "Tension et courant : réactif seul" : P > 0 ? "Tension et courant : décharge" : "Tension et courant : charge");
+  gt.maj({ x: [0, 20], y: [-1.35, 1.35], courbes: [{ x: MS, y: MS.map(t => u * Math.sin(PI * t / 10)), c: "tension", nom: "u / U<sub>n</sub>" }, { x: MS, y: MS.map(t => s / Si / u * Math.sin(PI * t / 10 - phi)), c: "courant", nom: `i / I<sub>n</sub>, φ = <b>${nombre(phi * 180 / PI, 0)}°</b>` }], droites: [] });
+}
 const mes = B.ajouter(B.mesures([["s", "PCS installés"], ["d", "Disponible aux PCS"], ["n", "Minimum à installer"], ["f", "Marge"], ["qt", "Réactif pris par les transformateurs"]]));
 
 const pertes = (S, Si) => (.0015 + .0135 * (S / Si) ** 2) * Si;
@@ -62,10 +76,10 @@ function maj(p) {
   const Px = T.map(t => S * Math.cos(t) - pertes(S, Si)), Qx = T.map(t => S * Math.sin(t) - qt);
   const c = coins(p), etat = c.map(([P, Q]) => auPCS(P, Q, Si, x, u) <= S * 1.0005), m = 1.3 * p.P, tous = etat.every(Boolean);
   const [qa, qb] = bornes[p.q], cadre = p.q !== "zero" ? { x: [-1, 1, 1, -1, -1].map(v => v * p.P), y: [qa, qa, qb, qb, qa].map(v => v * p.P) } : { x: [-p.P, p.P], y: [0, 0] };
-  g.maj({ x: [-m, m], y: [-m, m * .95], courbes: [
+  J = { p, Si, S, x, u, cadre, dom: { x: [-m, m], y: [-m, m * .95], courbes: [
     { x: T.map(t => S * Math.cos(t)), y: T.map(t => S * Math.sin(t)), c: "doux", nom: "aux bornes des PCS", tirets: 1, fin: 1 },
     { x: Px, y: Qx, c: "puissance", nom: "au point de livraison" }, { ...cadre, c: "encre", nom: "exigé" }],
-    points: c.map(([P, Q], i) => ({ x: P, y: Q, c: etat[i] ? "puissance" : "courant", nom: etat[i] ? "" : "hors domaine" })) });
+    points: c.map(([P, Q], i) => ({ x: P, y: Q, c: etat[i] ? "puissance" : "courant", nom: etat[i] ? "" : "hors domaine" })) } }; parcourir();
   const xs = Array.from({ length: 22 }, (_, i) => 4 + i), ys = xs.map(v => minimum(p, v / 100)), mini = minimum(p, x);
   gs.maj({ x: [4, 25], y: [.9 * p.P, Math.max(1.55 * p.P, 1.05 * ys[21])], courbes: [{ x: xs, y: ys, c: "tension", nom: "minimum pour tenir l’exigence" }], droites: [{ y: Si, c: "encre", nom: "installé" }], points: [{ x: p.x, y: Si, c: tous ? "puissance" : "courant" }] });
   const qp = x * auPCS(p.P, 0, Si, x, u) ** 2 / Si / u / u;
@@ -76,6 +90,8 @@ function maj(p) {
     : `${bas ? "Fournir du réactif à pleine puissance est le cas le plus dur : les PCS donnent celui du réseau et celui des transformateurs. " : ""}Il faut au moins ${nombre(mini, 1)} MVA de PCS.`, !tous);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); g.el.append(d); }
 </script>
 </body>
 </html>

@@ -24,6 +24,7 @@ $$\courant{I_{DC}}=\frac{p\,E_{cont}}{\tension{V_{rack}}}\qquad E_{cont}=12\,N_s
 </main>
 <script>
 const { Banc, graphe, nombre, borne } = Outil;
+let xc = 72, tenu = 0, J = null;   // état de charge affiché, attente en secondes, courbes calculées
 // Tension à vide d'une cellule LFP (Sony US26650, données SimSES) : état de charge en %, tension en V
 const S = [0, .5, 1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97, 98, 99, 99.5, 100];
 const V0 = [2.2862, 2.6835, 2.7833, 2.8952, 2.9673, 3.0647, 3.1455, 3.1967, 3.212, 3.2343, 3.2547, 3.2703, 3.2826, 3.2921, 3.2973, 3.2995, 3.3014, 3.3035, 3.3063, 3.3108, 3.3185, 3.3345, 3.3403, 3.3425, 3.3447, 3.3463, 3.3487, 3.3618, 3.3963, 3.5305];
@@ -37,11 +38,46 @@ const B = Banc({
     { id: "uac", nom: "Tension alternative U<sub>AC</sub>", min: 400, max: 800, pas: 10, val: 690, unite: "V" },
     { id: "du", nom: "Surtension du réseau", min: 0, max: 10, pas: 1, val: 5, texte: v => "+ " + v + " %" },
     { id: "p", nom: "Régime p = P/E", min: .1, max: 1, pas: .05, val: .5, dec: 2, unite: "P" }
-  ], maj
+  ], maj,
+  anime(p, dt) {   // une décharge ou une charge complète en 14 s
+    av += 60 * dt; const s = p.sens === "ch" ? 1 : -1, fin = s > 0 ? 100 : 0;
+    if ((tenu -= dt) <= 0) { if (xc === fin) xc = 100 - fin; else { xc = borne(xc + s * 7 * dt, 0, 100); if (xc === fin) tenu = 1.5; } } lire(xc, 1);
+  }
 });
+// Scène animée, dessinée à la largeur de l'écran. faire(L) rend [titre, hauteur, contenu].
+function scene(nom, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1";
+  f.innerHTML = `<h3></h3><svg class="gr" role="img" aria-label="${nom}"></svg>`; const [h, s] = f.children; let L = 0;
+  const S = { el: f, maj() { if (!L) return; const [t, ht, x] = faire(L); h.innerHTML = t; s.setAttribute("viewBox", `0 0 ${L} ${ht}`); s.style.height = ht + "px"; s.innerHTML = x; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; S.maj(); } }).observe(f);
+  return S;
+}
+// Pointes qui avancent le long d'un trajet : leur sens est celui de l'énergie, leur taille suit la puissance (0 à 1)
+let av = 0;
+function flux(pts, sens, part, c) {
+  if (part < .004) return ""; const t = 2.5 + 5.5 * Math.sqrt(Math.min(1, part)), l = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), T = l.reduce((a, b) => a + b, 0); let s = "";
+  for (let d = av % 24; d < T; d += 24) {
+    let r = sens > 0 ? d : T - d, i = 0; while (i < l.length - 1 && r > l[i]) r -= l[i++];
+    const [a, b] = [pts[i], pts[i + 1]], u = (b[0] - a[0]) / l[i], v = (b[1] - a[1]) / l[i], x = a[0] + u * r, y = a[1] + v * r, p = u * t * sens, q = v * t * sens;
+    s += `<path opacity="${Math.min(1, d / 12, (T - d) / 12).toFixed(2)}" d="M${(x + p).toFixed(1)} ${(y + q).toFixed(1)}L${(x - p * .8 - q).toFixed(1)} ${(y - q * .8 + p).toFixed(1)}L${(x - p * .8 + q).toFixed(1)} ${(y - q * .8 - p).toFixed(1)}Z"/>`;
+  }
+  return `<g class="f-${c}">${s}</g>`;
+}
+// Batterie remplie à la part n (0 à 1), coin haut gauche en (x, y)
+const pile = (x, y, l, h, n, c = "bandeau") => `<path class="f-encre" d="M${x + l * .32} ${y - 6}h${l * .36}v6h${-l * .36}z"/><rect class="f-${c}" x="${x + 3}" y="${(y + 3 + (h - 6) * (1 - n)).toFixed(1)}" width="${l - 6}" height="${((h - 6) * n).toFixed(1)}" rx="1.5"/><rect class="c-encre" x="${x}" y="${y}" width="${l}" height="${h}" rx="4" stroke-width="2.2"/>`;
 const dit = B.ajouter(B.dit());
-let xc = 50;
-const lire = x => { xc = x; gu.curseur(x); gi.curseur(x); };
+const lire = (x, seul) => { xc = x; if (!seul) tenu = 3; gu.curseur(x); gi.curseur(x); sc.maj(); };
+const sc = scene("État de charge, tension, courant et état de l’onduleur", L => {
+  const { p, u, v, i, imax, vmin } = J, k = Math.min(199, Math.floor(xc * 2)), q = xc * 2 - k, val = a => a[k] + (a[k + 1] - a[k]) * q, U = val(v), I = val(i), bat = isFinite(val(u)), marche = bat && U >= vmin && U <= VMAX, ch = p.sens === "ch";
+  const xb = 34, xo = L * (L > 520 ? .52 : .56), xr = L - 30, y = 44, a = xb + 32, b = xo - 30, gros = (z, x, y) => `<text class="etq" x="${x}" y="${y}" text-anchor="middle" style="font-size:17px">${z}</text>`;
+  return [`${ch ? "Charge" : "Décharge"}, à ${nombre(xc, 0)} % de charge`, 122,
+    pile(xb - 24, 12, 48, 66, xc / 100) + `<text x="${xb}" y="98" text-anchor="middle">conteneur</text><path class="c-trait" stroke-width="2" d="M${a} ${y}H${b}M${xo + 30} ${y}H${xr - 14}"/>`
+    + (marche ? flux([[a, y], [b, y]], ch ? -1 : 1, I / (imax || I), "tension") + flux([[xo + 30, y], [xr - 16, y]], ch ? -1 : 1, .5, "courant") : "")
+    + (bat ? gros(nombre(U, 0) + " V", (a + b) / 2, 26) + gros(marche ? nombre(I, 0) + " A" : "0 A", (a + b) / 2, 74) : "")
+    + `<g class="c-${marche ? "encre" : "courant"}" stroke-width="2.2"><path d="M${xo - 26} ${y - 26}h52v52h-52zM${xo - 26} ${y + 26}l52 -52M${xo - 18} ${y - 15}h14M${xo - 18} ${y - 9}h14M${xo + 3} ${y + 14}c2.500 -5 5 -5 8 0s5 5 8 0"/>${marche ? "" : `<path stroke-width="3.4" d="M${xo - 32} ${y - 32}l64 64"/>`}</g><text x="${xo}" y="98" text-anchor="middle">onduleur</text><text class="${marche ? "" : "f-courant"}" ${marche ? "" : 'style="fill:var(--courant);font-weight:600"'} x="${xo}" y="116" text-anchor="middle">${marche ? "en marche" : !bat ? "batterie coupée" : U < vmin ? "tension trop basse" : "tension trop haute"}</text>`
+    + `<path class="c-encre" stroke-width="2.2" d="M${xr - 12} ${y - 24}v48M${xr - 12} ${y - 14}l12 -8M${xr - 12} ${y + 2}l12 -8M${xr - 12} ${y + 18}l12 -8"/><text x="${xr - 4}" y="98" text-anchor="middle">réseau</text>`];
+});
+B.ajouter(sc);
 const o = { h: 250, nx: "état de charge (%)", dec: 0, curseur: xc, lecture: lire };
 const gu = graphe({ titre: "Tension du rack", ny: "V", unite: "V", ...o }), gi = graphe({ titre: "Courant continu du conteneur", ny: "A", unite: "A", ...o });
 B.cote2(gu, gi);
@@ -55,10 +91,12 @@ function maj(p) {
   const passe = u.map(v => v >= vmin && v <= VMAX), i = u.map(v => P / v);
   // Part de la charge que la batterie peut fournir mais que l'onduleur refuse
   const bat = X.filter((_, k) => ok[k]).length, perdu = bat ? 100 * X.filter((_, k) => ok[k] && !passe[k]).length / bat : 100, haut = p.ns * HAUT;
+  J = { p, u, v: charge, i, imax: Math.max(...i.filter((v, k) => isFinite(v) && passe[k]), 0), vmin }; sc.maj();
   gu.maj({ x: [0, 100], y: [Math.min(900, 50 * Math.floor(p.ns * BAS / 50), 50 * Math.floor(vmin / 50) - 50), 1650], courbes: [
     { x: X, y: repos, c: "doux", nom: "au repos", tirets: 1, fin: 1 }, { x: X, y: u, c: "tension", nom: sg < 0 ? "en décharge" : "en charge" }],
     droites: [{ y: VMAX, c: "encre", nom: "limite 1500 V" }, { y: vmin, c: "chute", nom: "minimum de l’onduleur" }] });
-  const imax = Math.max(...i.filter((v, k) => isFinite(v) && passe[k]), 0);
+  // Courant maximal : il est atteint à la tension la plus basse admise (cellule à 2,5 V ou minimum de l'onduleur), entre deux points du tracé
+  const lu = Math.max(...i.filter((v, k) => isFinite(v) && passe[k]), 0), ub = Math.max(p.ns * BAS, vmin), imax = lu && !(charge[0] >= ub) ? Math.max(lu, P / ub) : lu;
   gi.maj({ x: [0, 100], y: [0, Math.max(500, 1.25 * Math.max(...i.filter(isFinite), 1))], courbes: [{ x: X, y: i, c: "courant", nom: "I<sub>DC</sub>" }], droites: imax ? [{ y: imax, c: "encre", nom: "à prévoir : " + nombre(imax, 0) + " A" }] : [] });
   mes.maj({ e: nombre(E / 1e6, 2) + " MWh", min: nombre(vmin, 0) + " V", haut: nombre(haut, 0) + " V", perdu: nombre(perdu, 0) + " %", i: imax ? nombre(imax, 0) + " A" : "–" });
   const s1 = X.find((_, k) => passe[k]);
@@ -69,6 +107,8 @@ function maj(p) {
     : "Toute la plage de charge tient entre les deux limites. Le courant le plus fort apparaît en fin de décharge, quand la tension est la plus basse.", haut > VMAX || perdu > 5);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); sc.el.append(d); }
 </script>
 </body>
 </html>

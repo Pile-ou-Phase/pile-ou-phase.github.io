@@ -25,6 +25,7 @@ $$k(T)=1{,}257\cdot10^{-5}\,\exp\!\left[-\tfrac{17126}{8{,}314}\left(\tfrac1T-\t
 </main>
 <script>
 const { Banc, graphe, nombre } = Outil, AN = 365.25 * 86400, TAUX = .07;
+let an = 6, tenu = 0, J = null;   // année affichée, attente en secondes, solutions calculées
 const B = Banc({
   reglages: [
     { id: "T", nom: "Température des cellules", min: 15, max: 45, pas: 1, val: 25, unite: "°C" },
@@ -33,11 +34,34 @@ const B = Banc({
     { id: "dod", nom: "Profondeur des cycles", min: 20, max: 100, pas: 5, val: 95, unite: "%" },
     { id: "D", nom: "Durée du contrat", min: 5, max: 20, pas: 1, val: 15, unite: "ans" },
     { id: "b", nom: "Baisse du prix des batteries", min: -5, max: 12, pas: 1, val: 4, unite: "%/an" }
-  ], maj
+  ], maj,
+  anime(p, dt) { if ((tenu -= dt) <= 0) { if (an >= p.D) an = 0; else { an = Math.min(p.D, an + p.D / 14 * dt); if (an >= p.D) tenu = 2; } } montrer(); }   // le contrat défile en 14 s
 });
+// Scène animée, dessinée à la largeur de l'écran. faire(L) rend [titre, hauteur, contenu].
+function scene(nom, faire) {
+  const f = document.createElement("figure"); f.className = "vue"; f.style.gridColumn = "1/-1";
+  f.innerHTML = `<h3></h3><svg class="gr" role="img" aria-label="${nom}"></svg>`; const [h, s] = f.children; let L = 0;
+  const S = { el: f, maj() { if (!L) return; const [t, ht, x] = faire(L); h.innerHTML = t; s.setAttribute("viewBox", `0 0 ${L} ${ht}`); s.style.height = ht + "px"; s.innerHTML = x; } };
+  new ResizeObserver(() => { const l = Math.round(f.clientWidth); if (l && l !== L) { L = l; S.maj(); } }).observe(f);
+  return S;
+}
 const dit = B.ajouter(B.dit());
-const gs = graphe({ titre: "État de santé (SOH)", h: 270, ny: "%", nx: "années", unite: "%", dec: 0, curseur: 10 });
-const ge = graphe({ titre: "Énergie disponible, pour 100 promis", h: 270, nx: "années", dec: 0, curseur: 10 });
+const montrer = () => { gs.curseur(an); ge.curseur(an); sc.maj(); }, lire = x => { an = x; tenu = 3; montrer(); };
+const sc = scene("Énergie encore disponible à l’année choisie, dans les deux solutions", L => {
+  const { p, sur, best } = J, a = Math.min(an, p.D), large = L > 560, lab = large ? 140 : 0, max = 1.03 * Math.max(sur, best.reduce((s, b) => s + b[1], 0)), X = v => lab + v / max * (L - lab - 42), h = 30, y1 = large ? 26 : 44, y2 = y1 + (large ? 44 : 64);
+  const barre = (y, nom, blocs, c) => {
+    let v = 0, t = `<text x="0" y="${large ? y + 20 : y - 8}" style="fill:var(--encre)">${nom}</text>`; const poses = blocs.filter(b => a >= b[0] - 1e-9), futurs = blocs.filter(b => a < b[0] - 1e-9), dispo = poses.reduce((s, [d, e]) => s + e * soh(p, a - d), 0), inst = poses.reduce((s, b) => s + b[1], 0);
+    t += `<rect class="f-trait" x="${X(dispo)}" y="${y}" width="${Math.max(0, X(inst) - X(dispo))}" height="${h}" rx="2"/>`;   // capacité perdue
+    poses.forEach(([d, e], i) => { const q = e * soh(p, a - d); t += `<rect class="f-${c}" x="${X(v) + (i ? 1.5 : 0)}" y="${y}" width="${Math.max(0, X(v + q) - X(v) - (i ? 1.5 : 0))}" height="${h}" rx="2"/>`; v += q; });
+    let u = inst; for (const [, e] of futurs) { t += `<rect class="c-doux" stroke-width="1.4" stroke-dasharray="4 4" x="${X(u) + 2}" y="${y + 1}" width="${Math.max(0, X(u + e) - X(u) - 3)}" height="${h - 2}" rx="2"/>`; u += e; }
+    return t + `<text class="etq" x="${X(Math.max(u, dispo)) + 6}" y="${y + 21}" style="font-size:16px">${nombre(100 * dispo, 0)}</text>`;
+  };
+  const prochain = best.find(b => b[0] > a + 1e-9), t = barre(y1, "Surdimensionner", [[0, sur]], "bandeau") + barre(y2, "Augmenter", best, "puissance") + `<path class="c-encre" stroke-width="2" stroke-dasharray="3 5" d="M${X(1)} ${y1 - 8}V${y2 + h + 8}"/><text class="etq" x="${X(1)}" y="${large ? 13 : 14}" text-anchor="middle">promis : 100</text>`;
+  return [`Année ${nombre(a, 0)}${prochain ? ` : prochain ajout à l’année ${nombre(prochain[0], prochain[0] % 1 ? 1 : 0)}` : a >= p.D ? " : fin du contrat" : " : tous les ajouts sont faits"}`, y2 + h + 34, t + `<rect class="f-trait" x="0" y="${y2 + h + 17}" width="14" height="12" rx="2"/><text x="20" y="${y2 + h + 28}">capacité perdue</text><rect class="c-doux" stroke-width="1.4" stroke-dasharray="4 4" x="142" y="${y2 + h + 17}" width="14" height="12" rx="2"/><text x="162" y="${y2 + h + 28}">place réservée</text>`];
+});
+B.ajouter(sc);
+const gs = graphe({ titre: "État de santé (SOH)", h: 270, ny: "%", nx: "années", unite: "%", dec: 0, curseur: an, lecture: lire });
+const ge = graphe({ titre: "Énergie disponible, pour 100 promis", h: 270, nx: "années", dec: 0, curseur: an, lecture: lire });
 B.cote2(gs, ge);
 const mes = B.ajouter(B.mesures([["fin", "SOH en fin de contrat"], ["part", "Part due au temps seul"], ["s", "Surdimensionner : à installer"], ["cs", "Coût des batteries"], ["a", "Augmenter : à installer au départ"], ["ca", "Coût des batteries, actualisé"]]));
 
@@ -60,6 +84,7 @@ function maj(p) {
   const plans = [1, 2, 3].map(f => augmenter(p, f)), best = plans.reduce((a, b) => cout(p, b) < cout(p, a) - .004 ? b : a), dispo = a => best.reduce((s, [d, e]) => s + (a >= d ? e * soh(p, a - d) : 0), 0);
   const YA = X.map(a => 100 * dispo(a)), haut = 10 * Math.ceil(10.5 * sur);
   ge.maj({ x: [0, p.D], y: [60, Math.max(130, haut)], courbes: [{ x: X, y: X.map(a => 100 * sur * soh(p, a)), c: "bandeau", nom: "surdimensionner" }, { x: X, y: YA, c: "puissance", nom: "augmenter" }], droites: [{ y: 100, c: "encre", nom: "promis" }] });
+  J = { p, sur, best }; if (an > p.D) an = p.D; sc.maj();
   const cs = sur, ca = cout(p, best), gain = 100 * (1 - ca / cs), t = qcal(p, p.D) / (qcal(p, p.D) + qcyc(p, p.D));
   mes.maj({ fin: nombre(100 * fin, 0) + " %", part: nombre(100 * t, 0) + " %", s: nombre(100 * sur, 0) + " %", cs: nombre(100 * cs, 0), a: nombre(100 * best[0][1], 0) + " %", ca: nombre(100 * ca, 0) + (best.length > 2 ? ` (${best.length - 1} ajouts)` : " (1 ajout)") });
   dit.maj(p.T >= 35 ? `À ${p.T} °C, le temps seul coûte déjà ${nombre(100 * qcal(p, p.D), 0)} points de capacité. Refroidir consomme de l’énergie, mais protège l’actif.`
@@ -68,6 +93,8 @@ function maj(p) {
     : `Les deux solutions se valent ici : surdimensionner évite un second chantier. Le modèle ne compte que les batteries.`, p.T >= 35);
 }
 B.demarrer();
+// Le bouton Pause se place sous ce qu'il commande
+{ const b = [...B.scene.parentNode.querySelectorAll(".banc-actions button")].pop(), d = document.createElement("div"); d.className = "banc-actions"; d.append(b); sc.el.append(d); }
 </script>
 </body>
 </html>

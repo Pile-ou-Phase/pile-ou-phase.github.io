@@ -55,7 +55,8 @@ window.SITE = {
   types: [
     ["Cours", ["cours", "poly", "polys"]],
     ["Documents constructeurs", ["constructeur", "constructeurs", "datasheet", "datasheets", "doc constructeur", "document constructeur", "notice"]],
-    ["Dossiers techniques", ["dossier", "dossiers", "dossier technique"]]
+    ["Dossiers techniques", ["dossier", "dossiers", "dossier technique"]],
+    ["Outils", ["outil", "outils", "atelier"]]
   ],
 
   // Parcours conseillé, sur l'accueil
