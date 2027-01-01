@@ -81,7 +81,7 @@ const sc = scene("Conteneurs nécessaires à l’année choisie, parmi ceux qui 
 B.ajouter(sc); B.cote2(esc, ge);
 const mes = B.ajouter(B.mesures([["n", "Conteneurs"], ["r", "Installé / promis"], ["p", "Régime des cellules"], ["s", "PCS, au minimum"], ["u", "Raccordement usuel"], ["m", "Livrable à neuf"]]));
 const TAILLE = { 5: 5.016, 6: 6.25, 7: 6.9 };
-function pcs(P) { const hta = P <= 12, q = (hta ? .4 : .32) * P, x = hta ? .07 : .18; let S = 1.2 * P; for (let i = 0; i < 40; i++) S = Math.hypot(P * 1.012, q + x * S); return S; }
+function pcs(P) { const hta = P <= 12, q = (hta ? .4 : .32) * P, x = hta ? .07 : .18; let S = 1.2 * P; for (let i = 0; i < 40; i++) S = Math.hypot(P * (hta ? 1.012 : 1.018), q + x * S); return S; }
 const domaine = P => P <= 12 ? "HTA, 20 kV" : P <= 17 ? "HTA, par dérogation" : P <= 50 ? "63 ou 90 kV" : P <= 250 ? "225 kV" : "400 kV";
 function maj(p) {
   B.montrer("soh", true);

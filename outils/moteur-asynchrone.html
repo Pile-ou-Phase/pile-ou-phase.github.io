@@ -57,7 +57,7 @@ function dessiner(p) {
   const F = [0, 50, 100]; gv.maj({ x: [0, 100], y: [0, 260], courbes: [{ x: F, y: F.map(f => loi(p, f)), c: "tension" }], points: [{ x: fr, y: loi(p, fr), c: "courant", nom: nombre(loi(p, fr), 0) + " V" }] });
   const t0 = Math.max(0, tps - 10); gn.maj({ x: [t0, t0 + 10], y: [0, 3200], courbes: [{ x: H.t, y: H.n, c: "tension" }], droites: [{ y: 30 * but, c: "doux", nom: "synchronisme" }] });
   mes.maj({ f: nombre(fr, 1) + " Hz", v: nombre(loi(p, fr), 0) + " V", n: nombre(n, 0) + " tr/min", g: nombre(100 * e.g, 1) + " %", c: nombre(e.c, 0) + " N·m", i: nombre(e.i, 0) + " A", pj: nombre(3 * p.rr * e.i ** 2 / 1000, 1) + " kW" });
-  const cm = maxi(p, but), dem = couple(p, but, 0), besoin = charge(p, PI * but / pp * .9);
+  const cm = maxi(p, but), dem = couple(p, but, 0), besoin = charge(p, 2 * PI * but / pp * .9);
   if (cm < besoin) dit.maj(but > 50 ? "La charge demande plus que le couple maximal : le moteur <b>décroche</b>. Au-dessus de 50 Hz la tension ne monte plus, le flux baisse et le couple maximal chute comme 1/f²." : p.vb < 15 && uf ? "À basse fréquence, la chute de tension dans le stator mange une bonne part de la tension : le couple maximal ne suffit plus. Ajoute quelques volts à basse vitesse." : "La charge demande plus que le couple maximal : le moteur <b>décroche</b> ou ne démarre pas.", 1);
   else if (e.c < -2) dit.maj("La vitesse dépasse celle du champ : glissement négatif, le moteur freine et renvoie de l’énergie vers le variateur.");
   else if (!uf && w < 5 && dem < charge(p, w)) dit.maj("Le couple de démarrage est trop faible pour cette charge. Augmente la résistance du rotor ou la tension.", 1);

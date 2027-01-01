@@ -18,7 +18,7 @@
 <h2>Le modèle utilisé</h2>
 <div><p>Chaque rack met $N_s$ cellules LFP de 314 Ah en série. La résistance équivalente en continu, $r=0{,}51$ mΩ par cellule, est déduite d’un rendement aller-retour de 95 % à 0,5P. La cellule est coupée sous 2,5 V et au-dessus de 3,6 V.</p>
 $$\tension{V_{rack}}=N_s\left(\tension{V_0}(SOC)\mp r\,\courant{I}\right)\qquad \tension{V_{DC,min}}=\sqrt2\;\tension{U_{AC}}\left(1+\tfrac{\Delta U}{U}\right)$$</div>
-<div><p>Le conteneur réunit 12 racks en parallèle. Le courant du bus se déduit de la puissance demandée, égale à $p$ fois l’énergie nominale :</p>
+<div><p>Le conteneur réunit 12 racks en parallèle. Chacun fournit $\courant{I}=\courant{I_{DC}}/12$. Le courant du bus se déduit de la puissance demandée, égale à $p$ fois l’énergie nominale :</p>
 $$\courant{I_{DC}}=\frac{p\,E_{cont}}{\tension{V_{rack}}}\qquad E_{cont}=12\,N_s\times3{,}2\times314\ \text{Wh}$$</div>
 </section>
 </main>

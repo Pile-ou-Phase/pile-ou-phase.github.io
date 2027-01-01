@@ -20,7 +20,7 @@
 $$S_{dispo}=k_\theta\,\min\!\left(1,\tfrac{\tension U}{\tension{U_n}}\right)S_{inst}$$</div>
 <div><p>Les transformateurs, de puissance totale $S_{inst}$ et de réactance réduite $x$, perdent un peu de puissance active et consomment du réactif. En décharge :</p>
 $$\left\{\begin{aligned}P_{PDL}&=P_{PCS}-\chute{\Delta P}\\Q_{PDL}&=Q_{PCS}-x\,\frac{S^2}{S_{inst}}\left(\frac{\tension{U_n}}{\tension U}\right)^2\end{aligned}\right.$$
-<p>$\Delta P$ vaut 0,15 % à vide et 1,35 % de plus à pleine charge. Le courant est tracé en convention générateur : positif avec la tension en décharge, en opposition en charge, en retard quand les PCS fournissent du réactif ($\varphi=\arg(P+jQ)$).</p></div>
+<p>$\Delta P$, câbles HTA compris, vaut 0,065 % à vide et 1,05 % de plus à pleine charge avec un transformateur ; 0,105 % et 1,5 % en HTB, où il y en a deux. Le courant est tracé en convention générateur : positif avec la tension en décharge, en opposition en charge, en retard quand les PCS fournissent du réactif ($\varphi=\arg(P+jQ)$).</p></div>
 </section>
 </main>
 <script>
@@ -55,7 +55,7 @@ function parcourir() {
 }
 const mes = B.ajouter(B.mesures([["s", "PCS installés"], ["d", "Disponible aux PCS"], ["n", "Minimum à installer"], ["f", "Marge"], ["qt", "Réactif pris par les transformateurs"]]));
 
-const pertes = (S, Si) => (.0015 + .0135 * (S / Si) ** 2) * Si;
+const pertes = (S, Si) => { const htb = B.p.q === "htb"; return ((htb ? .00105 : .00065) + (htb ? .015 : .0105) * (S / Si) ** 2) * Si; };   // transformateurs et câbles HTA, comme l'outil de rendement
 const kt = t => t > 40 ? 1 - .0072 * (t - 40) : 1;
 const bornes = { hta: [-.35, .4], htb: [-.35, .32], zero: [0] };
 // Point de livraison → PCS : puissance apparente que les PCS doivent fournir pour (P, Q)

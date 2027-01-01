@@ -52,7 +52,7 @@ function schema(m) {
   sch.dessin(fin + (m === "buck" ? `<path d="M60 60H120M180 60H290M350 60H500"/>` + h("T", 150, 0, "T", T) + b("D", 230, "D", D).replace("rotate(90)", "rotate(-90)") + h("L", 320, 0, "L", L)
     : m === "boost" ? `<path d="M60 60H110M170 60H290M350 60H500"/>` + h("L", 140, 0, "L", L) + b("T", 230, "T", { ...T, dx: 20 }) + h("D", 320, 0, "D", D)
     : `<path d="M60 60H120M180 60H290M350 60H500"/>` + h("T", 150, 0, "T", T) + b("L", 230, "L", L) + h("D", 320, 180, "D", D))
-    + (m === "inv" ? `<path class="c-tension" d="M545 116V184M540 174L545 185L550 174"/>` : `<path class="c-tension" d="M545 184V116M540 126L545 115L550 126"/>`) + `<text class="f-tension" x="540" y="104" text-anchor="middle">V<tspan font-size="14" dy="4">s</tspan></text>`);
+    + `<path class="c-tension" d="M545 184V116M540 126L545 115L550 126"/>` + `<text class="f-tension" x="540" y="104" text-anchor="middle">V<tspan font-size="14" dy="4">s</tspan></text>`);
 }
 function maj(p) {
   if (p.montage !== dernier) schema(dernier = p.montage);
@@ -66,7 +66,7 @@ function maj(p) {
   const qm = Q.reduce((s, v) => s + v, 0) / Q.length, VS = Q.map(v => Vs + (v - qm) / C), dv = (Math.max(...Q) - Math.min(...Q)) / C, haut = Math.max(pic, Io) * 1.18;
   gi.maj({ x: [0, 2], y: [0, haut], courbes: [{ x: X, y: IT, c: "chute", nom: "i<sub>T</sub>", aire: 1, fin: 1 }, { x: X, y: ID, c: "puissance", nom: "i<sub>D</sub>", aire: 1, fin: 1 }, { x: X, y: IL, c: "courant", nom: "i<sub>L</sub>" }], droites: [{ y: Io, c: "encre", nom: "I sortie" }] });
   const vm = Math.max(von, -voff) * 1.15; gv.maj({ x: [0, 2], y: [-vm, vm], courbes: [{ x: X, y: VL, c: "tension", nom: "v<sub>L</sub>" }] });
-  const s = Math.max(dv * .8, Vs * .01); gs.maj({ x: [0, 2], y: [Vs - s, Vs + s], courbes: [{ x: X, y: VS, c: "tension", nom: "V<sub>s</sub>" }] });
+  const s = Math.max(dv * .8, Vs * .01); const sg = m === "inv" ? -1 : 1; gs.maj({ x: [0, 2], y: [sg * Vs - s, sg * Vs + s], courbes: [{ x: X, y: VS.map(v => sg * v), c: "tension", nom: "V<sub>s</sub>" }] });
   const A = Array.from({ length: 91 }, (_, i) => .02 + i * .0101), ideal = x => m === "buck" ? x : m === "boost" ? 1 / (1 - x) : x / (1 - x), gmax = m === "buck" ? 1.1 : Math.min(12, Math.max(5, M * 1.25));
   gm.maj({ x: [0, 1], y: [0, gmax], courbes: [{ x: A, y: A.map(ideal), c: "doux", nom: "conduction continue", tirets: 1, fin: 1 }, { x: A, y: A.map(x => gain(m, x, k)), c: "tension", nom: "avec ces composants" }], points: [{ x: a, y: M, c: "courant", nom: nombre(M, 2) }] });
   const lc = R * T / 2 * (m === "buck" ? 1 - a : m === "boost" ? a * (1 - a) ** 2 : (1 - a) ** 2);

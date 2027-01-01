@@ -72,7 +72,7 @@ function maj(p) {
   sens = [["rev", "Revenu"], ["ce", "Coût énergie"], ["cp", "Coût puissance"], ["r", "Taux"], ["ox", "Exploitation"]].map(([k, nom]) => ({ nom, b: v(k, .8), h: v(k, 1.2) })).sort((x, y) => Math.abs(y.h - y.b) - Math.abs(x.h - x.b)); tor.maj();
   const act = f.reduce((s, _, i) => s + 1 / (1 + r) ** (i + 1), 0), seuil = C / act + p.ox, E = 365 * p.cy * p.d * .85 * .97, lcos = (C + act * (p.ox + E / .86 * .04)) / (act * E) * 1000, t = tri(p), iR = Y.findIndex(y => y >= 0), ret = iR > 0 ? iR - Y[iR] / (Y[iR] - Y[iR - 1]) : NaN;
   mes.maj({ c: nombre(C, 0) + " k€/MW", van: nombre(v0, 0) + " k€/MW", tri: isFinite(t) ? nombre(100 * t, 1) + " %" : "–", s: nombre(seuil, 0) + " k€/MW/an", l: nombre(lcos, 0) + " €/MWh", ret: isFinite(ret) ? nombre(ret, 1) + " ans" : "jamais" });
-  dit.maj(v0 < 0 ? `À ces conditions, le projet ne se finance pas : il faudrait un revenu moyen de ${nombre(seuil, 0)} k€/MW par an.`
+  dit.maj(v0 < 0 ? `À ces conditions, le projet ne se finance pas : il faudrait un revenu constant de ${nombre(seuil, 0)} k€/MW par an.`
     : `Le projet passe, avec un investissement de ${nombre(C / p.d, 0)} €/kWh. Le paramètre qui pèse le plus est ${({ Revenu: "le revenu", "Coût énergie": "le coût lié à l’énergie", "Coût puissance": "le coût lié à la puissance", Taux: "le taux d’actualisation", Exploitation: "l’exploitation" })[sens[0].nom]}${sens[0].nom === "Revenu" ? " : c’est aussi le plus incertain" : ""}.`, v0 < 0);
 }
 B.demarrer();

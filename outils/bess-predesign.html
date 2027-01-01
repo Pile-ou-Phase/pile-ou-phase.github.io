@@ -41,7 +41,7 @@ function surface(n) {
   const LC = 6.06, lc = 2.44, g = 7, dl = 7, nS = Math.ceil(n / 2); let mieux = null;
   for (let M = 1; M <= n; M++) {
     const W = M * LC + (M - 1) * g, R = Math.ceil(n / M), H = R * lc + (R - 1) * g, parRang = Math.max(1, Math.floor((W + 3) / (LC + 3))), rS = Math.ceil(nS / parRang), HS = rS * lc + (rS - 1) * 3;
-    const LT = dl + W + dl + 14, HT = Math.max(dl + H + g + HS + 9, 24), aire = LT * HT, note = aire * (1 + .25 * Math.abs(Math.log(LT / HT / 1.6)));
+    const LT = dl + W + dl + 14, HT = Math.max(dl + H + g + HS + 9, 30), aire = LT * HT, note = aire * (1 + .25 * Math.abs(Math.log(LT / HT / 1.6)));
     if (!mieux || note < mieux.note) mieux = { note, aire };
   }
   return mieux.aire;

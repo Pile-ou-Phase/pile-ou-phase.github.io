@@ -17,7 +17,7 @@
 <section class="modele">
 <h2>Le modèle utilisé</h2>
 <div><p>Hacheur parfait à commande complémentaire, $E=240$ V, tension montée en rampe de 150 V/s, $R=2$ Ω, $k\Phi=1{,}5$ V·s/rad à plein flux :</p>$$\left\{\begin{aligned}\tension{\overline{U}}&=(2\alpha-1)\,E\\\tension{\overline U}&=k\Phi\,\Omega+\chute{R\,\courant{I}}\\\Gamma&=k\Phi\,\courant{I}\end{aligned}\right.$$</div>
-<div><p>Le point de fonctionnement est à l’intersection de la charge et de la caractéristique du moteur :</p>$$\Omega=\frac{\tension{\overline U}}{k\Phi}-\frac{R}{(k\Phi)^2}\,\Gamma$$</div>
+<div><p>Le point de fonctionnement est à l’intersection de la caractéristique du moteur et du couple résistant (charge, plus un frottement de 0,02 N·m·s/rad) :</p>$$\Omega=\frac{\tension{\overline U}}{k\Phi}-\frac{R}{(k\Phi)^2}\,\Gamma$$</div>
 </section>
 </main>
 <script>
@@ -58,7 +58,7 @@ function dessiner(p) {
   const q = Math.abs(n) < 15 || Math.abs(c) < .4 ? 0 : n > 0 ? (c > 0 ? 1 : 2) : c < 0 ? 3 : 4;
   sch.$("quad").textContent = q ? "Quadrant " + q : "";
   const N = 2600, C = 60, carac = (U, cc) => (U / K - R * cc / K / K) * 30 / PI, cs = [-C, C], ws = Array.from({ length: 61 }, (_, k) => (k - 30) * N / 30);
-  gq.maj({ x: [-C, C], y: [-N, N], courbes: [{ x: cs, y: cs.map(x => carac(uc, x)), c: "tension", nom: "moteur à U réglée" }, ...(p.charge === "lev" ? [{ x: [p.cr, p.cr + 1e-6], y: [-N, N], c: "chute", nom: "charge" }] : [{ x: (p.cr < 0 ? ws.slice().reverse() : ws).map(v => charge(p, v * PI / 30)), y: p.cr < 0 ? ws.slice().reverse() : ws, c: "chute", nom: "charge" }]), { x: H.g.slice(-70), y: H.n.slice(-70), c: "encre", fin: 1, pale: .5 }],
+  gq.maj({ x: [-C, C], y: [-N, N], courbes: [{ x: cs, y: cs.map(x => carac(uc, x)), c: "tension", nom: "moteur à U réglée" }, ...(p.charge === "lev" ? [{ x: [p.cr - f * N * PI / 30, p.cr + f * N * PI / 30], y: [-N, N], c: "chute", nom: "charge et frottement" }] : [{ x: (p.cr < 0 ? ws.slice().reverse() : ws).map(v => charge(p, v * PI / 30) + f * v * PI / 30), y: p.cr < 0 ? ws.slice().reverse() : ws, c: "chute", nom: "charge et frottement" }]), { x: H.g.slice(-70), y: H.n.slice(-70), c: "encre", fin: 1, pale: .5 }],
     points: [{ x: borne(c, -C, C), y: n, c: "courant" }], droites: [] });
   const t0 = Math.max(0, tps - 10), x = [t0, t0 + 10]; gn.maj({ x, y: [-N, N], courbes: [{ x: H.t, y: H.n, c: "tension" }] }); gc.maj({ x, y: [-50, 50], courbes: [{ x: H.t, y: H.c, c: "courant" }] });
   mes.maj({ u: nombre(u, 0) + " V", i: nombre(i, 1) + " A", n: nombre(n, 0) + " tr/min", e: nombre(K * w, 0) + " V", c: nombre(c, 1) + " N·m", p: nombre(P, 0) + " W" });

@@ -16,7 +16,7 @@
 <div id="banc"></div>
 <section class="modele">
 <h2>Le modèle utilisé</h2>
-<div><p>Pertes de capacité ajustées sur des essais de cellules LFP Sony US26650, publiées en 2018 et 2020 et reprises du logiciel libre SimSES. $t$ en secondes, $T$ en kelvins, $c$ régime en C, $N$ nombre de cycles équivalents :</p>
+<div><p>Pertes de capacité ajustées sur des essais de cellules LFP Sony US26650, publiées en 2018 et 2020 et reprises du logiciel libre SimSES. $t$ en secondes, $T$ en kelvins, $c$ régime en C (0,5 ici), $N$ nombre de cycles équivalents :</p>
 $$\left\{\begin{aligned}Q_{cal}&=k(T)\left[2{,}86\,(SOC-0{,}5)^3+0{,}602\right]\sqrt t\\Q_{cyc}&=\tfrac{(0{,}063\,c+0{,}097)\left[4{,}03\,(DOD-0{,}6)^3+1{,}09\right]}{100}\sqrt N\end{aligned}\right.$$
 $$k(T)=1{,}257\cdot10^{-5}\,\exp\!\left[-\tfrac{17126}{8{,}314}\left(\tfrac1T-\tfrac1{298{,}15}\right)\right]$$</div>
 <div><p>Ce modèle montre des tendances. Une grosse cellule récente est annoncée pour 10 000 cycles à 70 % de capacité, soit mieux que ces cellules d’essai. Dans un projet, on remplace la courbe par celle que le fournisseur <b>garantit</b>.</p>
